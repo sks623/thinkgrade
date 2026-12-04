@@ -8,9 +8,18 @@ from .audio import RATE, Synchronizer
 from .word_timing import align_transcript, tokens
 
 
+_ACRONYMS = {
+    "RBI", "ISRO", "ICAR", "NIHSAD", "HPAI", "GDP", "MEA", "PIB",
+    "OPSC", "UPSC", "OSSC", "OSSSC", "DRDO", "SEBI", "NITI", "UN",
+    "WHO", "IMF", "UNESCO", "NPCI", "UPI", "SC", "HC",
+}
+
+
 def pronounce(word):
     raw = word.strip(".,?!;:()")
-    if raw.upper() in ("RBI", "ISRO", "ICAR", "NIHSAD", "HPAI", "GDP", "MEA", "PIB", "OPSC", "UPSC"):
+    if raw in {"A", "B", "C", "D"}:
+        return raw
+    if raw.upper() in _ACRONYMS:
         return " ".join(raw.upper())
     if re.fullmatch(r"\d[\d,.]*%?", raw):
         from num2words import num2words
@@ -19,6 +28,20 @@ def pronounce(word):
         say = num2words(number).replace("-", " ").replace(",", "")
         return say + (" percent" if raw.endswith("%") else "")
     return word
+
+
+def expand_script_tokens(expected_tokens: list[str]) -> tuple[list[str], str, list[int]]:
+    """Expand ground-truth display tokens into spoken forms for forced alignment."""
+    variants: list[str] = []
+    for word in expected_tokens:
+        try:
+            variants.append(pronounce(word))
+        except (ValueError, ImportError):
+            variants.append(word)
+    slots: list[int] = []
+    for index, variant in enumerate(variants):
+        slots.extend([index] * max(1, len(tokens(variant))))
+    return variants, " ".join(variants), slots
 
 
 def confirm_spans(recognized, forced, tolerance=.20, *, option_letter=False):
@@ -69,39 +92,37 @@ class V3Synchronizer(Synchronizer):
         recognized = align_transcript(text, heard, seconds)
         if beat["language"] != "en":
             return recognized | {"method": "odia-recognition"}
-        # Align the independently heard spelling (e.g. "five" for "5"),
-        # then map timings back to the immutable display transcript.
-        try:
-            variants = [pronounce(w["text"]) for w in heard]
-        except (ValueError, ImportError):
-            variants = [w["text"] for w in heard]
-        spoken = " ".join(variants)
+        expected_tokens = tokens(text)
+        variants, spoken, script_slots = expand_script_tokens(expected_tokens)
         try:
             measured = self.force(pcm, spoken, seconds) if spoken else []
         except (ImportError, OSError, RuntimeError, ValueError) as exc:
             return recognized | {"spans": [], "critical_matched": False, "all_matched": False,
                                  "method": "english-unverified", "error": type(exc).__name__}
-        heard_slots = []
-        for index, word in enumerate(variants):
-            heard_slots.extend([index] * len(tokens(word)))
         phonetic = align_transcript(spoken, [{"text": w["word"], "start": w["start"], "end": w["end"]}
                                             for w in measured], seconds)
         boundaries = {}
         for word in phonetic["spans"]:
             for index in range(word["first"], word["last"] + 1):
                 boundaries[index] = word
-        recognized_words, left = [], 0
+        forced_words, left = [], 0
         for index, variant in enumerate(variants):
-            right = left + len(tokens(variant))
-            if right > left and all(n in boundaries for n in range(left, right)):
-                first, last = boundaries[left], boundaries[right-1]
-                if heard_slots[first["first"]] == index == heard_slots[last["last"]]:
-                    recognized_words.append({"text": heard[index]["text"], "start": first["start"], "end": last["end"]})
+            right = left + max(1, len(tokens(variant)))
+            if all(n in boundaries for n in range(left, right)):
+                first, last = boundaries[left], boundaries[right - 1]
+                if script_slots[first["first"]] == index == script_slots[last["last"]]:
+                    forced_words.append({"text": expected_tokens[index], "start": first["start"], "end": last["end"]})
             left = right
-        forced = align_transcript(text, recognized_words, seconds)
-        spans = confirm_spans(recognized, forced, tolerance=.37, option_letter=beat["role"] == "reveal")
-        units = sum(w["last"] - w["first"] + 1 for w in spans)
-        expected = len(tokens(text))
+        forced = align_transcript(text, forced_words, seconds)
+        confirmed = confirm_spans(recognized, forced, tolerance=.37, option_letter=beat["role"] == "reveal")
+        confirmed_units = sum(w["last"] - w["first"] + 1 for w in confirmed)
+        forced_units = sum(w["last"] - w["first"] + 1 for w in forced["spans"])
+        expected = len(expected_tokens)
+        use_forced = forced_units > confirmed_units and (forced_units / max(1, expected)) >= 0.85 and bool(heard)
+        spans = forced["spans"] if use_forced else confirmed
+        units = forced_units if use_forced else confirmed_units
+        crit = forced["critical_matched"] if use_forced else recognized["critical_matched"]
         return recognized | {"spans": spans, "coverage": units / max(1, expected),
-                             "critical_matched": recognized["critical_matched"] and units >= expected * .9,
+                             "heard_coverage": max(recognized["heard_coverage"], forced["heard_coverage"] if use_forced else 0.0),
+                             "critical_matched": crit and units >= expected * .9,
                              "all_matched": units == expected, "method": "recognition+whisperx"}

@@ -277,8 +277,9 @@ def _validate_inputs(timeline: dict, items: list[dict], voice: Path, music: Path
         if abs(voice_seconds - target_seconds) > 0.05:
             raise Blocked("Saved voice duration does not match the approved frame timeline")
     with wave.open(str(music), "rb") as wav:
-        if (wav.getnchannels(), wav.getsampwidth(), wav.getframerate(), wav.getnframes()) != (2, 2, 48000, 1_440_000):
-            raise Blocked("The saved Lyria bed must be 30 seconds, 48 kHz, stereo PCM16")
+        rate = wav.getframerate()
+        if (wav.getnchannels(), wav.getsampwidth()) != (2, 2) or rate not in (44100, 48000) or wav.getnframes() != rate * 30:
+            raise Blocked("The saved ambient music bed must be 30 seconds, stereo PCM16 at 44.1 or 48 kHz")
 
 
 def render_thumbnail(output_dir: Path, edition: str, mcqs: list[dict], *,

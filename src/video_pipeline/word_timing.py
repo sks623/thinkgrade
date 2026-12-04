@@ -15,6 +15,16 @@ ALIASES = {
     "light day": ("lightday", "ଲାଇଟ ଡେ"),
     "kilometres": ("kilometers",),
     "swayamprep": ("swayam prep", "ସ୍ୱୟଂ ପ୍ରେପ"),
+    "un": ("u n", "ୟୁ ଏନ", "ୟୁଏନ"),
+    "rbi": ("r b i", "ଆର ବି ଆଇ", "ଆରବିଆଇ"),
+    "isro": ("i s r o", "ଇସ୍ରୋ", "ଆଇ ଏସ ଆର ଓ"),
+    "drdo": ("d r d o", "ଡିଆରଡିଓ", "ଡି ଆର ଡି ଓ"),
+    "upsc": ("u p s c", "ୟୁପିଏସସି", "ୟୁ ପି ଏସ ସି"),
+    "opsc": ("o p s c", "ଓପିଏସସି", "ଓ ପି ଏସ ସି"),
+    "ossc": ("o s s c", "ଓଏସଏସସି"),
+    "osssc": ("o s s s c", "ଓଏସଏସଏସସି"),
+    "odisha": ("ଓଡ଼ିଶା", "ଓଡିଶା"),
+    "current affairs": ("କରେଣ୍ଟ ଅଫେୟାର୍ସ", "କରେଣ୍ଟ ଆଫେୟାର୍ସ"),
 }
 TAGS = re.compile(r"<(?:short pause|long pause|breath|chuckle)>")
 FILLER = {"a", "the", "of", "in", "is", "did", "and", "to", "as", "which", "what"}

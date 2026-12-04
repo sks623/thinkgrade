@@ -498,7 +498,14 @@ def run(edition, limit, cap, *, still_only=False, render_only=False, music_path=
         google = CachedGoogle()
     else:
         google = GoogleModels(ledger)
-    beats = story(items,scripts,bullets,silent_think=False)
+    intro_lines, outro_text = None, None
+    intro_file = prepared / "daily_intro.json"
+    if intro_file.is_file():
+        intro_data = load(intro_file)
+        intro_lines = [(row["label"], row["speech"]) for row in intro_data.get("intro", [])] or None
+        outro_text = intro_data.get("outro") or None
+    beats = story(items, scripts, bullets, silent_think=False,
+                  intro_lines=intro_lines, outro_text=outro_text, include_bridge=True)
     for beat in beats:
         if beat["role"] == "reveal":
             item = items[beat["item"]]

@@ -31,7 +31,8 @@ from .providers import GEMINI, DeepSeek, GoogleModels, SCRIPT_MODEL, decode_obje
 from .teaching import GROUPS, teaching_inputs
 from .usage import Usage
 from .v3 import story, write_review
-from .v3_content import SCRIPT_PROMPT, THEMES, balance_options, validate_bullets, validate_script
+from .v3_content import (INTRO_PROMPT, SCRIPT_PROMPT, THEMES, balance_options,
+                         validate_bullets, validate_daily_intro, validate_script)
 
 FILTER_RULES = ROOT / "new filtering.md"
 EDITORIAL_RULES = ROOT / "strict prompt rules .md"
@@ -73,6 +74,16 @@ for each kept or corrected claim. Return only JSON:
 {"items":[{"id":"claim ID","status":"keep|correct|remove","text":"verified claim",
 "url":"https://authoritative-source","reason":"short reason"}]}.
 If reliable evidence is not available, return remove. Use the search tool."""
+IMPORTANT_DAYS_CHECK = """Search official UN, UNESCO, WHO, or government portals
+for each listed observance on the covered date and year. Find only facts directly
+verified for that year's observance: the official theme, special panel/event title,
+organizing/proclaiming body, and key current-year announcement if any. Do not guess
+or invent a theme from a previous year. Return only JSON:
+{"items":[{"id":"DAY ID","verified":true,"bluf":"1-2 sentence exam summary",
+"pointers":["verified fact 1","verified fact 2"],"url":"https://authoritative-source",
+"sources":["https://authoritative-source"]}]}.
+If no current-year theme or event organizer can be verified on official sources,
+return verified:false with pointers only from official proclamation history if confirmed."""
 
 
 class Ledger(Usage):
@@ -187,41 +198,49 @@ def collect_public_sources(edition):
             odisha_rows = []
     if not odisha_rows:
         log("source_collection_started", source="Odisha RSS", publication_date=covered, url=ODISHA_RSS)
-        response = requests.get(ODISHA_RSS, headers={
-            "User-Agent": "Mozilla/5.0 SwayamPrep/1.0 (+https://swayamprep.in)",
-            "Accept": "application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8",
-        }, timeout=(15, 45))
-        response.raise_for_status()
-        feed = ET.fromstring(response.content)
-        raw_count, rejected_dates = 0, 0
-        for node in feed.findall(".//item"):
-            raw_count += 1
-            try:
-                published = parsedate_to_datetime(node.findtext("pubDate") or "")
-                if published.tzinfo is None or published.astimezone(IST).date().isoformat() != covered:
+        try:
+            response = requests.get(ODISHA_RSS, headers={
+                "User-Agent": "Mozilla/5.0 SwayamPrep/1.0 (+https://swayamprep.in)",
+                "Accept": "application/rss+xml, application/xml, text/xml;q=0.9,*/*;q=0.8",
+            }, timeout=(15, 45))
+            response.raise_for_status()
+            feed = ET.fromstring(response.content)
+            raw_count, rejected_dates = 0, 0
+            for node in feed.findall(".//item"):
+                raw_count += 1
+                try:
+                    published = parsedate_to_datetime(node.findtext("pubDate") or "")
+                    if published.tzinfo is None or published.astimezone(IST).date().isoformat() != covered:
+                        rejected_dates += 1
+                        continue
+                except (TypeError, ValueError, OverflowError):
                     rejected_dates += 1
                     continue
-            except (TypeError, ValueError, OverflowError):
-                rejected_dates += 1
-                continue
-            title = _plain_html(node.findtext("title") or "")
-            link = (node.findtext("link") or "").strip()
-            body = ""
-            for child in node:
-                if child.tag.lower().endswith("encoded") and child.text:
-                    body = _plain_html(child.text)
-                    break
-            if not body:
-                body = _plain_html(node.findtext("description") or "")
-            if title and link and body:
-                odisha_rows.append({"item_id": f"TNIE_ODI_{len(odisha_rows) + 1:03}",
-                                    "source": "The New Indian Express (Odisha)",
-                                    "publication_date": covered, "headline": title,
-                                    "url": link, "full_text": body})
-        log("source_collection_filtered", source="Odisha RSS", raw_items=raw_count,
-            rejected_non_t1=rejected_dates, kept_exact_t1=len(odisha_rows), publication_date=covered)
+                title = _plain_html(node.findtext("title") or "")
+                link = (node.findtext("link") or "").strip()
+                body = ""
+                for child in node:
+                    if child.tag.lower().endswith("encoded") and child.text:
+                        body = _plain_html(child.text)
+                        break
+                if not body:
+                    body = _plain_html(node.findtext("description") or "")
+                if title and link and body:
+                    odisha_rows.append({"item_id": f"TNIE_ODI_{len(odisha_rows) + 1:03}",
+                                        "source": "The New Indian Express (Odisha)",
+                                        "publication_date": covered, "headline": title,
+                                        "url": link, "full_text": body})
+            log("source_collection_filtered", source="Odisha RSS", raw_items=raw_count,
+                rejected_non_t1=rejected_dates, kept_exact_t1=len(odisha_rows), publication_date=covered)
+        except (requests.RequestException, ET.ParseError) as exc:
+            log("source_collection_warning", source="Odisha RSS", error=type(exc).__name__, publication_date=covered)
     if not odisha_rows:
-        raise Blocked(f"Odisha RSS has no usable items published exactly on {covered}")
+        log("source_collection_started", source="PIB Odisha fallback", publication_date=covered)
+        from src.pipeline.scrapers.pib_headless import scrape_odisha_pib
+        odisha_rows = [row for row in scrape_odisha_pib(covered)
+                       if row.get("publication_date") == covered]
+    if not odisha_rows:
+        raise Blocked(f"Odisha RSS and PIB Odisha returned no usable items published on {covered}")
     dump(odisha_path, odisha_rows)
     log("source_collection_finished", source="Odisha RSS", publication_date=covered, items=len(odisha_rows))
 
@@ -533,6 +552,49 @@ def important_days(covered):
     return [r | {"verified": curated.get(r["title"])} for r in rows if r.get("month_day") == covered[5:]]
 
 
+def enrich_important_days(flow, covered, days):
+    """Use Gemini search grounding to verify current-year themes/organizers for uncurated Important Days."""
+    pending = {f"DAY-{idx:03}": day for idx, day in enumerate(days, 1) if not day.get("verified")}
+    if not pending:
+        return days
+    payload_rows = [
+        {"id": key, "title": row["title"], "source": row.get("source", ""),
+         "date_text": row.get("date_text", ""), "url": row.get("url", ""),
+         "reference": row.get("reference", "")}
+        for key, row in pending.items()
+    ]
+    raw = flow.ask_google(
+        "prepare_important_days",
+        IMPORTANT_DAYS_CHECK,
+        {"covered": covered, "year": covered[:4], "observances": payload_rows},
+        grounding=True,
+        max_tokens=4500,
+        reserve="0.06",
+    )
+    citations = raw.get("grounding", {}).get("groundingChunks", [])
+    rows = raw.get("items") or []
+    by_id = {row["id"]: row for row in rows if isinstance(row, dict) and isinstance(row.get("id"), str)}
+    audit = []
+    for key, day in pending.items():
+        verdict = by_id.get(key, {})
+        url = str(verdict.get("url") or "")
+        sources = [str(s) for s in (verdict.get("sources") or []) if isinstance(s, str)]
+        if url and url not in sources:
+            sources.insert(0, url)
+        official = [s for s in sources if official_source(s, citations)]
+        bluf = str(verdict.get("bluf") or "").strip()
+        pointers = [str(p).strip() for p in (verdict.get("pointers") or []) if isinstance(p, str) and p.strip()]
+        if verdict.get("verified") is True and official and bluf and pointers:
+            day["verified"] = {"bluf": bluf, "pointers": pointers, "sources": official}
+            audit.append({"id": key, "title": day["title"], "status": "verified", "sources": official})
+        else:
+            audit.append({"id": key, "title": day["title"], "status": "unverified_fallback"})
+    dump(flow.directory / "important_days_log.json", audit)
+    log("important_days_verified", covered=covered, total=len(pending),
+        verified=sum(1 for row in audit if row["status"] == "verified"))
+    return days
+
+
 def merge_exact_articles(articles):
     merged = {}
     for row in articles:
@@ -757,6 +819,40 @@ def prepare_scripts(flow, quiz, articles):
     dump(flow.directory / "teaching_scripts.json", scripts)
     dump(flow.directory / "teaching_bullets.json", approved)
     write_review(flow.directory, store, story(inputs, scripts, approved), inputs, None)
+
+
+def prepare_daily_intro(flow, edition, quiz):
+    """Generate a unique date- and topic-aware 7-beat Odia intro + outro via Gemini."""
+    topics = []
+    for row in quiz:
+        category = canonical_category(row.get("category"), row.get("headline", ""))
+        headline = str(row.get("headline") or "").strip()
+        if headline:
+            topics.append({"category": category, "headline": headline})
+    request = {
+        "edition": edition,
+        "question_count": len(quiz),
+        "categories": sorted({t["category"] for t in topics}),
+        "has_odisha": any(t["category"] == "Odisha Supplement" for t in topics),
+        "highlights": topics[:8],
+    }
+    feedback = ""
+    for attempt in range(2):
+        prompt = INTRO_PROMPT
+        payload = dict(request)
+        if feedback:
+            prompt += f"\nPrevious output failed validation: {feedback}. Fix and return exact JSON."
+            payload["repair_feedback"] = feedback
+        raw = flow.ask_google("prepare_daily_intro", prompt, payload, max_tokens=2800)
+        try:
+            validated = validate_daily_intro(raw)
+        except ValueError as exc:
+            feedback = str(exc)
+            log("preparation_daily_intro_retry", attempt=attempt + 1, reason=feedback)
+            continue
+        dump(flow.directory / "daily_intro.json", validated)
+        return validated
+    raise Blocked(f"Daily intro generation failed validation: {feedback}")
 
 
 def _sanitize_pdf_text(text):
@@ -1560,7 +1656,7 @@ def run(edition, directory, limit, cap):
     if not articles or not set(coverage) >= {"IE", "PIB", "ODISHA"}:
         raise Blocked("The digest has lost one or more of the requested sources")
     checked_context(flow, articles, covered)
-    days = important_days(covered)
+    days = enrich_important_days(flow, covered, important_days(covered))
     markdown = digest_markdown(edition, covered, articles, days)
     (directory / "grand_master_final_verified.md").write_text(markdown, encoding="utf-8")
     dump(directory / "article_sources.json", [{"digest_headline": a["headline"], "category": a["category"], "sources": [
@@ -1571,6 +1667,7 @@ def run(edition, directory, limit, cap):
     quiz, index = make_quiz(flow, edition, markdown, limit)
     export_pdfs(directory, edition, "", quiz, write_digest=False)
     prepare_scripts(flow, quiz, index)
+    prepare_daily_intro(flow, edition, quiz)
     dump(directory / "preparation_complete.json", {"edition": edition, "covered": covered, "paper_sha256": sha(paper),
          "articles": len(articles), "source_coverage": dict(coverage),
          "category_counts": dict(Counter(a["category"] for a in articles) + Counter({"Important Days": len(days)})),

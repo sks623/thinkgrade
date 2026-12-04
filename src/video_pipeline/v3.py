@@ -31,9 +31,28 @@ THINK_CUES = (
     "ଉତ୍ତର ଦେଖିବା ପୂର୍ବରୁ ନିଜେ ମିଳାନ୍ତୁ।",
     "ଆପଣଙ୍କ ଉତ୍ତର କଣ ହେବ, ଭାବି ନିଅନ୍ତୁ।",
 )
+THINK_FALLBACK_CUES = (
+    *THINK_CUES,
+    "ଠିକ୍ ଉତ୍ତରଟି ବାଛିବା ପାଇଁ ଟିକିଏ ଭାବନ୍ତୁ।",
+    "ଆଜିର ପଢ଼ିଥିବା ତଥ୍ୟକୁ ମନେ ପକାନ୍ତୁ।",
+    "ଏହି ପ୍ରଶ୍ନର ଉତ୍ତର ଆପଣଙ୍କୁ ଜଣାଥିବ, ଭାବନ୍ତୁ।",
+    "କେଉଁ ଅପ୍ସନ୍ ସଠିକ୍ ଲାଗୁଛି, ଚିହ୍ନଟ କରନ୍ତୁ।",
+    "ସଠିକ୍ ବିକଳ୍ପ ଉପରେ ନଜର ରଖନ୍ତୁ।",
+    "ଧୀରେ ସୁସ୍ଥେ ଭାବି ଉତ୍ତରଟି ବାଛନ୍ତୁ।",
+    "ଆସନ୍ତୁ ଦେଖିବା, ଆପଣ କେତେ ଠିକ୍ ଭାବୁଛନ୍ତି।",
+    "ନିଜ ପ୍ରସ୍ତୁତିକୁ ଏଠାରେ ପରୀକ୍ଷା କରନ୍ତୁ।",
+    "କେଉଁ ତଥ୍ୟଟି ଏଠାରେ ଖାପ ଖାଉଛି, ଭାବନ୍ତୁ।",
+    "ମନେ ପକାଇ ଉତ୍ତରଟି ଠିକ୍ କରନ୍ତୁ।",
+    "ଏହି ଅପ୍ସନ୍ ମଧ୍ୟରୁ ସଠିକ୍ ଉତ୍ତର ବାଛନ୍ତୁ।",
+    "ତଥ୍ୟ ଅନୁଯାୟୀ କେଉଁ ବିକଳ୍ପ ଠିକ୍ ହେବ?",
+    "ଥରେ ପୁଣି ପ୍ରଶ୍ନଟିକୁ ଭାବି ଉତ୍ତର ଦିଅନ୍ତୁ।",
+    "ନିଜ ମନରେ ସଠିକ୍ ଉତ୍ତରଟି ସ୍ଥିର କରନ୍ତୁ।",
+    "ଆଗକୁ ଉତ୍ତର ଦେଖିବା ପୂର୍ବରୁ ନିଜେ ବାଛନ୍ତୁ।",
+)
 
 
-def story(items, scripts, approved, telegram=None, *, silent_think=False):
+def story(items, scripts, approved, telegram=None, *, silent_think=False,
+          intro_lines=None, outro_text=None, include_bridge=False):
     if telegram:
         parts = urlsplit(telegram)
         if parts.scheme != "https" or parts.netloc != "t.me" or not re.fullmatch(r"/(?:c/)?[A-Za-z0-9_]+/\d+/?", parts.path):
@@ -45,11 +64,15 @@ def story(items, scripts, approved, telegram=None, *, silent_think=False):
                       "speech_text": spoken, "language": lang, "style": STYLES[role],
                       "visual_cue": {"label": label, **cue}})
 
-    for label, line in (*OPENING, *(TELEGRAM if telegram else ()), START):
+    opening = intro_lines if intro_lines else (*OPENING, *(TELEGRAM if telegram else ()), START)
+    for label, line in opening:
         add("intro", line, label=label)
+    used_think = set()
     for i, item in enumerate(items):
         key = item["question_id"]
         script, packet = scripts[key], approved[key]
+        if include_bridge and i >= 1 and str(script.get("brief") or "").strip():
+            add("bridge", script["brief"].strip(), index=i - 1, label=f"Question {i + 1}")
         add("question", item["question_en"], index=i, lang="en")
         add("paraphrase", script["paraphrase"].strip(), index=i)
         if silent_think:
@@ -57,12 +80,23 @@ def story(items, scripts, approved, telegram=None, *, silent_think=False):
                           "speech_text": "", "language": "or", "style": STYLES["think"],
                           "silent_wait": True, "visual_cue": {"label": ""}})
         else:
-            add("think", THINK_CUES[i % len(THINK_CUES)], index=i)
+            custom_think = str(script.get("think") or "").strip()
+            if custom_think and custom_think.casefold() not in used_think:
+                cue_text = custom_think
+            elif include_bridge:
+                cue_text = next(
+                    (c for c in THINK_FALLBACK_CUES if c.casefold() not in used_think),
+                    THINK_FALLBACK_CUES[i % len(THINK_FALLBACK_CUES)],
+                )
+            else:
+                cue_text = THINK_CUES[i % len(THINK_CUES)]
+            used_think.add(cue_text.casefold())
+            add("think", cue_text, index=i)
         add("reveal", f"Option {item['correct_option']}, {item['answer_en']}.", index=i, lang="en")
         for n, (beat, bullet) in enumerate(zip(script["teaching"], packet["bullets"])):
             add("teach", beat["speech"], index=i, label=bullet["text"], bullet=n, theme=packet["theme"],
                 fact_id=bullet["fact_id"], bullet_id=bullet["id"], group=bullet["group"])
-    add("outro", END[1], label=END[0])
+    add("outro", outro_text or END[1], label=END[0])
     return beats
 
 
@@ -268,10 +302,12 @@ def build_timeline(directory, edition, items, beats, report, *, glide_frames=0):
         else:
             chunk = pcm[trim * 2:]
             length = math.ceil(len(chunk) / (2 * SAMPLES_PER_FRAME))
+            if role == "bridge" and glide_frames:
+                length = max(length, glide_frames)
         track.extend(chunk)
         track.extend(bytes(length * 2 * SAMPLES_PER_FRAME - len(chunk)))
         cue = beat["visual_cue"]
-        row = {"kind": {"teach": "explanation", "think": "wait"}.get(role, role),
+        row = {"kind": {"teach": "explanation", "think": "wait", "bridge": "glide"}.get(role, role),
                "item": beat["item"], "beat_id": beat["beat_id"], "start": cursor, "length": length,
                "cue": cue, "spoken_spans": [], "visual_changes": [cursor]}
         for w in data["spans"]:
@@ -309,7 +345,8 @@ def build_timeline(directory, edition, items, beats, report, *, glide_frames=0):
         rows.append(row)
         cursor += length
         if (glide_frames and role == "teach" and index+1 < len(beats)
-                and beats[index+1]["item"] not in (None, beat["item"])):
+                and beats[index+1]["item"] not in (None, beat["item"])
+                and beats[index+1]["role"] != "bridge"):
             rows.append({"kind":"glide", "item":beat["item"], "start":cursor, "length":glide_frames,
                          "cue":{}, "spoken_spans":[], "visual_changes":[cursor]})
             track.extend(bytes(glide_frames * 2 * SAMPLES_PER_FRAME))

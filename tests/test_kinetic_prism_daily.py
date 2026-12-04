@@ -193,3 +193,30 @@ def test_thumbnail_hook_and_three_question_selection():
     picked = select_thumbnail_questions(sample_items, count=3)
     assert len(picked) == 3
     assert [row["category"] for row in picked] == ["Important Days", "Banking and Finance", "Odisha Supplement"]
+
+
+def test_validate_inputs_accepts_both_44100hz_and_48000hz_ambient_beds(tmp_path):
+    import wave
+    import pytest
+    from src.video_pipeline.content import Blocked
+    from src.video_pipeline.kinetic_prism_daily import _validate_inputs
+
+    voice = tmp_path / "voice.wav"
+    with wave.open(str(voice), "wb") as wav:
+        wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\x00\x00" * 24000)
+    timeline = {"fps": 30, "frames": 30, "items": [{"question_id": "q1"}]}
+
+    for rate in (44100, 48000):
+        music = tmp_path / f"bed_{rate}.wav"
+        with wave.open(str(music), "wb") as wav:
+            wav.setparams((2, 2, rate, 0, "NONE", "not compressed"))
+            wav.writeframes(b"\x00\x00\x00\x00" * (rate * 30))
+        _validate_inputs(timeline, timeline["items"], voice, music)
+
+    bad_music = tmp_path / "bed_bad.wav"
+    with wave.open(str(bad_music), "wb") as wav:
+        wav.setparams((2, 2, 22050, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\x00\x00\x00\x00" * (22050 * 30))
+    with pytest.raises(Blocked, match="44.1 or 48 kHz"):
+        _validate_inputs(timeline, timeline["items"], voice, bad_music)

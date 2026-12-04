@@ -32,15 +32,32 @@ Pick an object relevant to the headline, not a decorative chart or an answer gra
 SCRIPT_PROMPT = """You are a friendly Odia teacher. Write in conversational Odia script,
 using English names and exam terms where natural. Stick to supplied facts and qualifiers.
 Return only JSON {"items":[{"question_id":"...", "brief":"...", "paraphrase":"...",
-"teaching":[{"id":"line1","speech":"..."}]}]}. Brief and paraphrase are distinct
-short sentences. The exact English question is read once, word-for-word, by code.
-The Odia paraphrase is one concise topic gist (maximum 100 characters), not a
-translation or second reading of the full question. Do not include a thinking
-cue in it; code speaks one short "ଚେଷ୍ଟା କରନ୍ତୁ" cue at the start of the
-five-second answer window. Do not read options, reveal the answer, or state a duration.
+"think":"...", "teaching":[{"id":"line1","speech":"..."}]}]}. Brief and paraphrase are
+distinct short sentences: brief is a varied Odia transition leading into this question
+(no greeting words if mid-episode), and paraphrase is one concise topic gist (maximum 100
+characters), not a translation or second reading of the full question. Think is a fresh,
+varied short Odia prompt (<85 characters) encouraging the learner to pick an option without
+stating any number, second, or countdown duration. The exact English question is read once,
+word-for-word, by code. Do not read options or reveal the answer.
 Write exactly one spoken block per supplied bullet, in the supplied order. Explain
 the whole fact naturally, including details beyond the displayed excerpt. Keep
 blocks under 280 characters, no directions, claims beyond the sources, or markup."""
+
+INTRO_PROMPT = """Write a fresh, warm daily opening and closing script for a SwayamPrep
+Daily Current Affairs MCQ lesson in natural conversational Odia script (with English exam
+or topic names in Latin script where natural). Use ONLY the supplied edition date, question
+count, and headline/category highlights. Return strictly JSON:
+{"intro":[{"label":"...", "speech":"..."}], "outro":"..."}
+Provide EXACTLY 7 distinct short intro beats matching these 7 stages in order:
+1) Greeting with today's edition date
+2) Aspirant study check-in
+3) What today's edition covers (mention top themes / Odisha highlight if present)
+4) Challenge to attempt all MCQs honestly using the 5-second timer
+5) Quick reminder to like & share the session
+6) Daily digest PDF note (available on Telegram / description)
+7) Energetic lead-in to Question 1
+Each speech must be 12-165 characters in Odia script. Also return 1 fresh closing outro line
+(15-155 characters in Odia script)."""
 
 SCENE_PROMPT = """Design one original Three.js background animation per question in this
 batch. It plays ONLY behind English teaching bullets. Look like a restrained
@@ -142,6 +159,15 @@ def validate_script(raw, item, bullets):
             raise ValueError(f"Option leaked into {role}")
     if normalize(raw["brief"]) == normalize(raw["paraphrase"]):
         raise ValueError("Repeated question brief")
+    think_cue = raw.get("think")
+    if think_cue is not None:
+        if not valid_speech(think_cue, 100):
+            raise ValueError("Invalid think")
+        if re.search(r"\d|\b(seconds?|minutes?)\b|ସେକେଣ୍ଡ|ମିନିଟ", normalize(think_cue)):
+            raise ValueError("Think cue must not announce a duration")
+        if any(f" {normalize(option)} " in f" {normalize(think_cue)} "
+               for option in item["options"].values() if len(normalize(option)) > 2):
+            raise ValueError("Option leaked into think")
     teaching = raw.get("teaching")
     if not isinstance(teaching, list) or len(teaching) != len(bullets):
         raise ValueError("Missing or extra teaching beats")
@@ -171,7 +197,33 @@ def validate_script(raw, item, bullets):
         if unknown := nums(beat["speech"]) - allowed_numbers:
             raise ValueError(f"{bullet['id']} introduced digits {', '.join(sorted(unknown))}; use the supplied digits")
         seen.add(speech)
-    return {k: raw[k] for k in ("question_id", "brief", "paraphrase", "teaching")}
+    keys = ["question_id", "brief", "paraphrase"] + (["think"] if think_cue is not None else []) + ["teaching"]
+    return {k: raw[k] for k in keys}
+
+
+def validate_daily_intro(raw):
+    if not isinstance(raw, dict):
+        raise ValueError("Daily intro must be a JSON object")
+    rows = raw.get("intro")
+    outro = raw.get("outro")
+    if not isinstance(rows, list) or len(rows) != 7:
+        raise ValueError("Daily intro must contain exactly 7 intro beats")
+    cleaned, seen = [], set()
+    for row in rows:
+        if not isinstance(row, dict):
+            raise ValueError("Malformed intro beat")
+        label = str(row.get("label") or "").strip()
+        speech = str(row.get("speech") or "").strip()
+        if not label or not valid_speech(speech, 175):
+            raise ValueError("Invalid Odia intro beat")
+        norm = normalize(speech)
+        if norm in seen:
+            raise ValueError("Duplicate Odia intro beat")
+        seen.add(norm)
+        cleaned.append({"label": label, "speech": speech})
+    if not isinstance(outro, str) or not valid_speech(outro.strip(), 160):
+        raise ValueError("Invalid Odia outro line")
+    return {"intro": cleaned, "outro": outro.strip()}
 
 
 def scripts_for(directory, store, google, items, approved):

@@ -295,3 +295,66 @@ def test_silent_timer_skips_tts_and_word_alignment(tmp_path):
     assert report["silent"]["pass_for_release"] is True
     assert report["silent"]["spans"] == []
     assert performance["tts_clips_new"] == 0
+
+
+def test_dynamic_intro_bridges_and_unique_twenty_think_cues(tmp_path):
+    items = quiz(7)
+    scripts, approved = {}, {}
+    for idx, item in enumerate(items):
+        key = item["question_id"]
+        approved[key] = {"theme": "probe", "bullets": [
+            {"id": "line1", "fact_id": "p1", "text": item["facts"]["p1"], "group": "Today's news"}]}
+        scripts[key] = {
+            "brief": f"ଏବେ ଆସନ୍ତୁ ପ୍ରଶ୍ନ {idx + 1} ଆଡ଼କୁ ଯିବା।",
+            "paraphrase": f"ପ୍ରଶ୍ନ {key} ର ଅର୍ଥ ବୁଝିବା।",
+            "teaching": [{"speech": f"ଏହା ହେଉଛି ପ୍ରଶ୍ନ {key} ର ତଥ୍ୟ।"}],
+        }
+    intro_lines = [(f"Intro {i}", f"ସ୍ୱାଗତ ଭାଗ {i}") for i in range(1, 8)]
+    beats = story(items, scripts, approved, intro_lines=intro_lines,
+                  outro_text="ଆସନ୍ତାକାଲି ପୁଣି ଭେଟିବା।", include_bridge=True)
+    intros = [b for b in beats if b["role"] == "intro"]
+    bridges = [b for b in beats if b["role"] == "bridge"]
+    thinks = [b["speech_text"] for b in beats if b["role"] == "think"]
+    outro = next(b for b in beats if b["role"] == "outro")
+    assert [b["speech_text"] for b in intros] == [line for _, line in intro_lines]
+    assert len(bridges) == 6
+    assert bridges[0]["item"] == 0  # transitions out Q1 before Q2 arrives
+    assert len(set(thinks)) == 7
+    assert outro["speech_text"] == "ଆସନ୍ତାକାଲି ପୁଣି ଭେଟିବା।"
+
+    report = {}
+    for beat in beats:
+        path = tmp_path / (beat["beat_id"] + ".wav")
+        write_wav(path, b"\0\0" * (RATE // 10) + b"\xf4\x01" * (RATE // 2))
+        report[beat["beat_id"]] = {"audio": path.name, "speech_origin": RATE // 10,
+                                   "spans": [], "method": "recognition+whisperx", "pass_for_release": True}
+    timeline = build_timeline(tmp_path, "2026-12-04", items, beats, report, glide_frames=36)
+    glides = [row for row in timeline["scenes"] if row["kind"] == "glide"]
+    assert len(glides) == 6
+    assert glides[0]["beat_id"] == bridges[0]["beat_id"]
+
+
+def test_script_grounded_english_alignment_recovers_option_letter_and_acronyms():
+    from src.video_pipeline.v3_alignment import V3Synchronizer, expand_script_tokens
+
+    variants, spoken, slots = expand_script_tokens(["A.", "UN."])
+    assert variants == ["A", "U N"]
+    assert spoken == "A U N"
+    assert slots == [0, 1, 1]
+
+    class StubAligner(V3Synchronizer):
+        def transcribe(self, pcm, lang):
+            return [{"text": "okay", "start": 0.1, "end": 0.3}]
+
+        def force(self, pcm, transcript, seconds):
+            assert transcript == "A U N"
+            return [
+                {"word": "A", "start": 0.05, "end": 0.20, "score": 0.9},
+                {"word": "U", "start": 0.35, "end": 0.50, "score": 0.9},
+                {"word": "N", "start": 0.52, "end": 0.68, "score": 0.9},
+            ]
+
+    res = StubAligner().measure(b"\x00\x00" * 16000, {"speech_text": "A. UN.", "language": "en", "role": "reveal"}, 1.0)
+    assert res["method"] == "recognition+whisperx"
+    assert res["critical_matched"] is True
+    assert any(w["first"] == w["last"] == 1 for w in res["spans"])

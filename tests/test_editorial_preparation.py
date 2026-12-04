@@ -223,3 +223,84 @@ def test_prepare_scripts_retries_only_failed_question_with_validator_feedback(tm
     feedback = script_calls[1][2]["repair_feedback"][item["question_id"]]
     assert "introduced digits 17" in feedback
     assert "Repair only the listed question IDs" in script_calls[1][1]
+
+
+def test_important_days_uses_gemini_grounding_with_official_citations(tmp_path):
+    days = [
+        {"source": "UN", "title": "World AIDS Day", "date_text": "01 Dec",
+         "month_day": "12-01", "url": "https://www.un.org/en/observances/world-aids-day",
+         "reference": "A/RES/43/15", "verified": None},
+    ]
+
+    class FakeFlow:
+        directory = tmp_path
+
+        def ask_google(self, stage, prompt, data, **kwargs):
+            assert stage == "prepare_important_days"
+            assert kwargs.get("grounding") is True
+            return {
+                "items": [{
+                    "id": "DAY-001",
+                    "verified": True,
+                    "bluf": "World AIDS Day 2026 was observed on 1 December with UN official theme.",
+                    "pointers": ["The 2026 UN theme focused on Rights and Equal Care."],
+                    "url": "https://www.un.org/en/observances/world-aids-day",
+                    "sources": ["https://www.un.org/en/observances/world-aids-day"],
+                }],
+                "grounding": {"groundingChunks": [{"web": {"uri": "https://vertexaisearch.cloud.google.com/id", "title": "un.org"}}]},
+            }
+
+    enriched = p.enrich_important_days(FakeFlow(), "2026-12-01", days)
+    assert enriched[0]["verified"] is not None
+    assert "Rights and Equal Care" in enriched[0]["verified"]["pointers"][0]
+    assert (tmp_path / "important_days_log.json").is_file()
+
+
+def test_prepare_daily_intro_produces_unique_seven_beats_and_outro(tmp_path):
+    class FakeFlow:
+        directory = tmp_path
+
+        def ask_google(self, stage, prompt, payload, **kwargs):
+            assert stage == "prepare_daily_intro"
+            assert payload["edition"] == "2026-12-04"
+            return {
+                "intro": [
+                    {"label": f"Beat {i}", "speech": f"ନମସ୍କାର 4 December 2026 ଭାଗ {i}।"}
+                    for i in range(1, 8)
+                ],
+                "outro": "ଧନ୍ୟବାଦ ସାଙ୍ଗମାନେ, ଆସନ୍ତାକାଲି ପୁଣି ଭେଟ ହେବ।",
+            }
+
+    quiz = [{"category": "Odisha Supplement", "headline": "Odisha Mission"}]
+    out = p.prepare_daily_intro(FakeFlow(), "2026-12-04", quiz)
+    assert len(out["intro"]) == 7
+    assert (tmp_path / "daily_intro.json").is_file()
+
+
+def test_odisha_collection_falls_back_to_pib_odisha_when_rss_fails(tmp_path, monkeypatch):
+    import sys
+    from types import SimpleNamespace
+    import requests as req_mod
+
+    monkeypatch.setattr(p, "ROOT", tmp_path)
+    covered = "2026-12-03"
+    edition = "2026-12-04"
+    target = tmp_path / "downloads" / edition
+    target.mkdir(parents=True)
+    (target / f"pib_national_{covered}.json").write_text(json.dumps([
+        {"item_id": "pib-1", "publication_date": covered, "headline": "PIB Item", "full_text": "PIB body"}
+    ]), encoding="utf-8")
+
+    def failing_rss(*args, **kwargs):
+        raise req_mod.Timeout("RSS timed out")
+
+    monkeypatch.setattr(p.requests, "get", failing_rss)
+    fake_pib = SimpleNamespace(
+        scrape_national_pib=lambda d: [],
+        scrape_odisha_pib=lambda d: [{"item_id": "PIB-ODI-1", "publication_date": d,
+                                      "headline": "Bhubaneswar Project", "full_text": "Details", "url": "https://pib.gov.in"}],
+    )
+    monkeypatch.setitem(sys.modules, "src.pipeline.scrapers.pib_headless", fake_pib)
+    p.collect_public_sources(edition)
+    rows = json.loads((target / f"odisha_feed_{edition}.json").read_text(encoding="utf-8"))
+    assert len(rows) == 1 and rows[0]["headline"] == "Bhubaneswar Project"
