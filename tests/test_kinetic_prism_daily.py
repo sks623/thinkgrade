@@ -1,13 +1,17 @@
 from collections import Counter
 
 from src.video_pipeline.kinetic_prism_daily import (
+    THUMBNAIL_TEMPLATE,
     display_category,
     audio_mix_filter,
+    condense_thumbnail_hook,
     major_music_events,
     music_gain_expression,
+    select_thumbnail_questions,
     stage_items,
 )
 from src.video_pipeline.kinetic_prism_pilot import TEMPLATE, kinetic_engine
+from src.video_pipeline.youtube import episode_metadata
 
 
 def test_broad_chapter_never_forces_every_story_to_international():
@@ -140,3 +144,52 @@ def test_audio_mix_preserves_48khz_stereo_music():
     assert "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[voice]" in graph
     assert "[voice][ducked]amix" in graph
     assert metadata["output_audio"] == "48 kHz stereo AAC"
+
+
+def test_youtube_metadata_uses_dynamic_date_odia_title_and_tags():
+    manifest = {
+        "edition": "2026-12-04",
+        "covered": "2026-12-03",
+        "published_url": "https://swayamprep.in/digest/2026-12-04",
+    }
+    timeline = {
+        "fps": 30,
+        "items": [{"question_id": f"q{i}", "category": "Banking and Finance"} for i in range(20)],
+        "scenes": [
+            {"kind": "intro", "start": 0, "length": 300},
+            {"kind": "question", "item": 0, "start": 300, "length": 150},
+            {"kind": "question", "item": 1, "start": 600, "length": 150},
+        ],
+    }
+    marker, snippet = episode_metadata(timeline, manifest)
+    assert marker == "SwayamPrep edition ID: 2026-12-04"
+    assert snippet["title"] == "Current Affairs Today IN ODIA | 4 December 2026 | Daily Current Affairs in odia"
+    assert "currentaffairs in odia" in snippet["description"]
+    assert "synthetic voice" not in snippet["description"].lower()
+    assert marker in snippet["description"].splitlines()
+    assert "00:10 Question 1" in snippet["description"]
+    assert "00:20 Question 2" in snippet["description"]
+    assert "currentaffairs in odia" in snippet["tags"]
+    assert "4 December 2026 Current Affairs" in snippet["tags"]
+    assert len(",".join(snippet["tags"])) <= 480
+
+
+def test_thumbnail_hook_and_three_question_selection():
+    assert THUMBNAIL_TEMPLATE.is_file()
+    long_stem = (
+        "Consider the following statements regarding the Reserve Bank of India's "
+        "new collateral-free Liquidity Adjustment Facility instrument 1. It sits 25 bps below repo."
+    )
+    hook = condense_thumbnail_hook(long_stem, "Banking and Finance")
+    assert hook.endswith("?")
+    assert len(hook) <= 86
+    assert "1." not in hook
+    sample_items = [
+        {"question_id": "q1", "category": "Important Days", "headline": "Day", "question_en": "Q1 stem?", "options": {"A": "a", "B": "b", "C": "c", "D": "d"}, "correct_option": "A"},
+        {"question_id": "q2", "category": "Important Days", "headline": "Day 2", "question_en": "Q2 stem?", "options": {"A": "a", "B": "b", "C": "c", "D": "d"}, "correct_option": "B"},
+        {"question_id": "q3", "category": "Banking and Finance", "headline": "RBI Repo", "question_en": "Q3 stem?", "options": {"A": "a", "B": "b", "C": "c", "D": "d"}, "correct_option": "C"},
+        {"question_id": "q4", "category": "Odisha Supplement", "headline": "Odisha News", "question_en": "Q4 stem?", "options": {"A": "a", "B": "b", "C": "c", "D": "d"}, "correct_option": "D"},
+    ]
+    picked = select_thumbnail_questions(sample_items, count=3)
+    assert len(picked) == 3
+    assert [row["category"] for row in picked] == ["Important Days", "Banking and Finance", "Odisha Supplement"]

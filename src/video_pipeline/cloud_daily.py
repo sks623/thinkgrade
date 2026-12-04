@@ -162,6 +162,7 @@ def _render_key(manifest: dict, prep: Path, audio: Path, music: Path) -> str:
         audio / "timeline.json", audio / "voice.wav", music,
         corridor_pilot.INTRO, corridor_pilot.AMBIENT,
         kinetic_prism_daily.TEMPLATE,
+        kinetic_prism_daily.THUMBNAIL_TEMPLATE,
         corridor_pilot.CORRIDOR,
         Path(kinetic_prism_daily.__file__), Path(corridor_pilot.__file__),
         Path(corridor_pilot.__file__).with_name("v3.py"),

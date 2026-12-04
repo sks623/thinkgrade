@@ -1,6 +1,6 @@
 from __future__ import annotations
 
-from datetime import datetime, timedelta
+from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
 from urllib.parse import urlsplit
@@ -12,21 +12,93 @@ from .providers import credentials, http, log, required
 YOUTUBE = "https://www.googleapis.com/youtube/v3"
 INSERT = "https://www.googleapis.com/upload/youtube/v3/videos"
 IST = ZoneInfo("Asia/Kolkata")
+MAX_TAG_CHARS = 480
+
+
+def _format_day_label(raw: str) -> str:
+    try:
+        parsed = date.fromisoformat(str(raw))
+        return f"{parsed.day} {parsed:%B %Y}"
+    except ValueError:
+        return str(raw)
+
+
+def _episode_tags(day: date, edition_label: str, covered_label: str, timeline: dict) -> list[str]:
+    candidates = [
+        "Current Affairs Today IN ODIA",
+        "Daily Current Affairs in Odia",
+        "currentaffairs in odia",
+        f"{edition_label} Current Affairs",
+        f"{covered_label} Current Affairs",
+        f"{day:%B %Y} Current Affairs",
+        f"Current Affairs {day.year}",
+        "SwayamPrep",
+        "SwayamPrep Current Affairs",
+        "Odia Current Affairs",
+        "Odisha Current Affairs",
+        "OPSC ASO Current Affairs",
+        "OPSC OAS Current Affairs",
+        "OSSC Current Affairs",
+        "OSSSC Current Affairs",
+        "Daily Current Affairs MCQ",
+        "GK GS Current Affairs",
+        "UPSC Current Affairs",
+        "SSC Banking Current Affairs",
+    ]
+    for item in timeline.get("items", []):
+        category = str(item.get("category") or "").strip()
+        if category and not category.lower().startswith("chapter "):
+            candidates.append(f"{category} Current Affairs")
+
+    tags: list[str] = []
+    seen: set[str] = set()
+    used = 0
+    for raw in candidates:
+        clean = " ".join(re.sub(r"[<>]", "", raw).split())
+        if not clean:
+            continue
+        key = clean.casefold()
+        if key in seen:
+            continue
+        extra = len(clean) + (1 if tags else 0)
+        if used + extra > MAX_TAG_CHARS:
+            continue
+        seen.add(key)
+        tags.append(clean)
+        used += extra
+    return tags
 
 
 def episode_metadata(timeline, manifest):
     edition = manifest["edition"]
+    day = date.fromisoformat(edition)
+    edition_label = f"{day.day} {day:%B %Y}"
+    covered_label = _format_day_label(manifest.get("covered") or edition)
+    count = len(timeline["items"])
     marker = f"SwayamPrep edition ID: {edition}"
-    title = f"Daily Current Affairs | {len(timeline['items'])} MCQs | {edition} | Odia Explanation"
+    title = f"Current Affairs Today IN ODIA | {edition_label} | Daily Current Affairs in odia"
+    url = manifest.get("published_url") or "https://swayamprep.in"
+    month_tag = f"#{day:%B}CurrentAffairs"
+
     description = [
-        f"UPSC and OPSC daily revision covering {manifest['covered']}.",
-        "English questions, a timed quiz, and Odia explanations.",
-        "Narration uses a synthetic voice.",
+        f"{edition_label} Current Affairs | currentaffairs in odia | {covered_label} Current Affairs | Daily Current Affairs {day.year} | OPSC ASO, OAS, OSSC & OSSSC | SwayamPrep",
+        "",
+        f"In this currentaffairs in odia session on SwayamPrep, revise the most important National, International, and Odisha news from {covered_label} through {count} exam-focused MCQs in English with timed quiz pauses and clear Odia explanations.",
+        "Designed specifically for aspirants preparing for OPSC ASO, OAS (OPSC OCS), OSSC CGL & Combined Exams, OSSSC (RI, ARI, Amin, Forest Guard, Livestock Inspector), Odisha Police SI, UPSC, SSC, Banking, Railway, Defence, and other competitive exams.",
+        "",
+        "Session Highlights:",
+        f"- {count} High-Yield Current Affairs MCQs (English Questions + Timed Countdown)",
+        "- Detailed Exam-Point Odia Explanations & Answer Key",
+        "- Covers Economy, Polity, Science & Tech, Defence, Environment, Awards, Sports & Odisha Affairs",
+        "",
+        f"Read the verified digest: {url}",
+        "Join Telegram for Daily Digest PDF: https://t.me/swayamprep",
+        "",
+        marker,
+        "",
+        "Chapters:",
+        "00:00 Welcome",
     ]
-    url = manifest.get("published_url")
-    if url:
-        description.append(f"Read the digest: {url}")
-    description += ["", marker, "", "00:00 Welcome"]
     last = 0
     chapters = []
     for event in timeline["scenes"]:
@@ -36,8 +108,33 @@ def episode_metadata(timeline, manifest):
             last = start
     if len(chapters) >= 2:
         description.extend(chapters)
-    return marker, {"title": title, "description": "\n".join(description), "categoryId": "27",
-                    "defaultLanguage": "en-IN", "defaultAudioLanguage": "or-IN"}
+
+    description += [
+        "",
+        "Related Queries:",
+        (
+            f"{edition_label} current affairs, {covered_label} current affairs, currentaffairs in odia, "
+            f"current affairs today in odia, daily current affairs in odia, daily current affairs {day.year}, "
+            f"swayamprep current affairs, odia current affairs today, odisha current affairs {day.year}, "
+            "opsc aso current affairs, opsc oas current affairs, ossc current affairs, osssc current affairs, "
+            f"daily gk gs mcq questions, upsc ssc banking current affairs, {day:%B} current affairs {day.year}"
+        ),
+        "",
+        (
+            f"#SwayamPrep #CurrentAffairsInOdia #CurrentAffairsToday #DailyCurrentAffairs "
+            f"#CurrentAffairs{day.year} {month_tag} #OdiaCurrentAffairs #OdishaCurrentAffairs "
+            "#OPSC #OPSCASO #OAS #OSSC #OSSSC #CompetitiveExams"
+        ),
+    ]
+    tags = _episode_tags(day, edition_label, covered_label, timeline)
+    return marker, {
+        "title": title,
+        "description": "\n".join(description),
+        "tags": tags,
+        "categoryId": "27",
+        "defaultLanguage": "en-IN",
+        "defaultAudioLanguage": "or-IN",
+    }
 
 
 class YouTube:

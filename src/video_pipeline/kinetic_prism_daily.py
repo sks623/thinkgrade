@@ -7,6 +7,7 @@ from base64 import b64decode
 from collections import Counter
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 import time
@@ -18,11 +19,124 @@ from .kinetic_prism_pilot import PAGE, FPS, TEMPLATE, intro_engine, kinetic_engi
 from .providers import log
 
 ROOT = Path(__file__).resolve().parents[2]
+THUMBNAIL_TEMPLATE = ROOT / "SCREENSHOT.html"
+_HOOK_BOILERPLATE = (
+    re.compile(r"^consider the following statements (?:regarding|about|with reference to)\s+", re.I),
+    re.compile(r"^with reference to\s+", re.I),
+    re.compile(r"^in the context of\s+", re.I),
+    re.compile(r"^under (?:the )?(?:constitution of india,?\s*)?", re.I),
+    re.compile(r"^recently(?: seen in the news,?)?\s+", re.I),
+    re.compile(
+        r"^which of the following statements?(?: is| are)?(?: correct| true| not correct)?(?: regarding| about| with respect to)?\s+",
+        re.I,
+    ),
+)
+_DANGLING_WORDS = {
+    "a", "an", "and", "are", "at", "by", "did", "do", "does", "for", "from",
+    "in", "is", "of", "on", "or", "that", "the", "to", "was", "were", "which", "with",
+}
 
 
 def display_category(item: dict) -> str:
     """Use the canonical category saved with the digest/MCQ, never a renderer guess."""
     return chapter_category(str(item.get("category") or ""), str(item.get("headline") or ""))
+
+
+def condense_thumbnail_hook(question: str, category: str = "", *, max_chars: int = 86) -> str:
+    """Shorten an MCQ stem into a spoiler-free thumbnail curiosity hook."""
+    text = " ".join(str(question or "").split())
+    for pattern in _HOOK_BOILERPLATE:
+        text = pattern.sub("", text)
+    text = re.sub(r"\s*1[\.\)]\s+.*$", "", text).strip().rstrip(":;,- ")
+    if len(text) > max_chars:
+        no_parens = " ".join(re.sub(r"\([^)]*\)", "", text).split()).rstrip(":;,- ")
+        if no_parens:
+            text = no_parens
+    base = text.rstrip("? ").strip()
+    if len(base) + 1 > max_chars:
+        kept: list[str] = []
+        used = 0
+        limit = max_chars - 1
+        for word in base.split():
+            extra = len(word) + (1 if kept else 0)
+            if used + extra > limit:
+                break
+            kept.append(word)
+            used += extra
+        while len(kept) > 4:
+            if kept[-1].casefold().rstrip(",;:") in _DANGLING_WORDS:
+                kept.pop()
+            elif len(kept) > 5 and kept[-2].casefold() in {"in", "at", "on", "of", "from", "to", "for", "by"}:
+                kept.pop()
+            else:
+                break
+        base = " ".join(kept).rstrip(",;:- ")
+    if not base:
+        base = f"{category or 'Daily'} Key Exam Question"
+    base = base[0].upper() + base[1:]
+    return f"{base}?"
+
+
+def select_thumbnail_questions(mcqs: list[dict], *, count: int = 3) -> list[dict]:
+    """Select up to `count` questions deterministically, favoring distinct categories."""
+    if not mcqs:
+        return []
+    normalized = []
+    for idx, item in enumerate(mcqs):
+        question_text = str(item.get("question") or item.get("question_en") or "")
+        category = display_category(item)
+        raw_options = item.get("options")
+        if isinstance(raw_options, dict):
+            options = [raw_options.get(letter, "") for letter in "ABCD"]
+        elif isinstance(raw_options, list):
+            options = list(raw_options)
+        else:
+            options = ["A", "B", "C", "D"]
+        if "correctIndex" in item:
+            correct_index = int(item.get("correctIndex") or 0)
+        elif str(item.get("correct_option") or "") in "ABCD":
+            correct_index = "ABCD".index(item["correct_option"])
+        else:
+            correct_index = 0
+        normalized.append({
+            "id": idx + 1,
+            "category": category,
+            "question": question_text,
+            "options": options,
+            "correctIndex": correct_index,
+            "hook": condense_thumbnail_hook(question_text, category),
+        })
+
+    chosen: list[dict] = []
+    seen_indices: set[int] = set()
+    seen_categories: set[str] = set()
+    for idx, row in enumerate(normalized):
+        if len(chosen) >= count:
+            break
+        if row["category"] not in seen_categories:
+            chosen.append(row)
+            seen_indices.add(idx)
+            seen_categories.add(row["category"])
+    for idx, row in enumerate(normalized):
+        if len(chosen) >= count:
+            break
+        if idx not in seen_indices:
+            chosen.append(row)
+            seen_indices.add(idx)
+    return chosen
+
+
+def _chrome_executable() -> str | None:
+    return os.getenv("VIDEO_CHROME") or shutil.which("google-chrome") or next((str(candidate) for candidate in (
+        Path("C:/Program Files/Google/Chrome/Application/chrome.exe"),
+        Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"),
+    ) if candidate.is_file()), None)
+
+
+def _chromium_args() -> list[str]:
+    if os.environ.get("VIDEO_SOFTWARE_RENDER") == "1":
+        return ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    return ["--enable-unsafe-swiftshader"]
 
 
 def stage_items(items: list[dict], bullets: dict[str, dict]) -> list[dict]:
@@ -167,6 +281,80 @@ def _validate_inputs(timeline: dict, items: list[dict], voice: Path, music: Path
             raise Blocked("The saved Lyria bed must be 30 seconds, 48 kHz, stereo PCM16")
 
 
+def render_thumbnail(output_dir: Path, edition: str, mcqs: list[dict], *,
+                     browser=None, input_dir: Path | None = None,
+                     total_questions: int | None = None) -> Path:
+    """Render a 1280x720 3-question Cascade thumbnail offline via SCREENSHOT.html."""
+    import io
+    from PIL import Image, ImageStat
+    from playwright.sync_api import sync_playwright
+
+    if not THUMBNAIL_TEMPLATE.is_file():
+        raise Blocked("The supplied SwayamPrep thumbnail template is missing")
+    chosen = select_thumbnail_questions(mcqs, count=3)
+    if not chosen:
+        raise Blocked("Cannot generate a dynamic thumbnail without episode questions")
+    output_dir.mkdir(parents=True, exist_ok=True)
+    three_js = _local_three(input_dir or output_dir, output_dir)
+    count = total_questions if total_questions is not None else len(mcqs)
+    payload = {
+        "date": edition,
+        "mode": "cascade",
+        "seriesPill": f"DAILY CURRENT AFFAIRS • {count} MCQ{'s' if count != 1 else ''}",
+        "exams": "OPSC ASO, OAS, OSSC, OSSSC & OTHER COMPETITIVE EXAMS",
+        "mcqs": chosen,
+    }
+
+    def _capture_with_browser(active_browser) -> Path:
+        page_errors: list[str] = []
+        thumb_ctx = active_browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1)
+
+        def handle_https(route):
+            if "three.min.js" in route.request.url:
+                route.fulfill(status=200, content_type="application/javascript", body=three_js)
+            else:
+                route.abort()
+
+        thumb_ctx.route("https://**/*", handle_https)
+        thumb_ctx.route("http://**/*", lambda route: route.abort())
+        try:
+            page = thumb_ctx.new_page()
+            page.on("pageerror", lambda err: page_errors.append(str(err)))
+            page.goto(THUMBNAIL_TEMPLATE.as_uri(), wait_until="load", timeout=30000)
+            page.evaluate("() => window.__logoReady")
+            meta = page.evaluate("payload => window.setThumbnailPayload(payload)", payload)
+            page.wait_for_timeout(120)
+            data_url = page.evaluate(
+                "() => document.getElementById('masterCanvas').toDataURL('image/jpeg', 0.94)"
+            )
+            if page_errors:
+                raise Blocked(f"Thumbnail renderer failed with JS errors: {'; '.join(page_errors)}")
+            if not meta or meta.get("count", 0) < min(3, len(chosen)):
+                raise Blocked("Dynamic thumbnail failed to embed episode questions")
+            raw_bytes = b64decode(data_url.split(",", 1)[1])
+            bitmap = Image.open(io.BytesIO(raw_bytes))
+            if bitmap.size != (1280, 720) or max(ImageStat.Stat(bitmap).stddev) < 10:
+                raise Blocked("Blank or malformed dynamic thumbnail frame")
+            target = output_dir / "thumbnail.jpg"
+            bitmap.save(target, quality=92)
+            log("kinetic_prism_thumbnail_rendered", edition=edition, mode=meta.get("mode"),
+                embedded_questions=meta.get("count"), hooks=meta.get("hooks"))
+            return target
+        finally:
+            thumb_ctx.close()
+
+    if browser is not None:
+        return _capture_with_browser(browser)
+    with sync_playwright() as playwright:
+        owned_browser = playwright.chromium.launch(
+            executable_path=_chrome_executable(), headless=True, args=_chromium_args(),
+        )
+        try:
+            return _capture_with_browser(owned_browser)
+        finally:
+            owned_browser.close()
+
+
 def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path,
                  music: Path, input_dir: Path) -> tuple[Path, float]:
     from PIL import Image, ImageStat
@@ -176,13 +364,8 @@ def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path
     intro_rows = [row for row in timeline["scenes"] if row["kind"] == "intro"]
     intro_length = max(row["start"] + row["length"] for row in intro_rows)
     three = _local_three(input_dir, output_dir)
-    chrome = os.getenv("VIDEO_CHROME") or shutil.which("google-chrome") or next((str(candidate) for candidate in (
-        Path("C:/Program Files/Google/Chrome/Application/chrome.exe"),
-        Path("C:/Program Files (x86)/Google/Chrome/Application/chrome.exe"),
-    ) if candidate.is_file()), None)
-    args = ["--enable-unsafe-swiftshader"]
-    if __import__("os").environ.get("VIDEO_SOFTWARE_RENDER") == "1":
-        args = ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    chrome = _chrome_executable()
+    args = _chromium_args()
 
     audio_filter, mix_metadata = audio_mix_filter(timeline)
     duration = frames / fps
@@ -260,8 +443,9 @@ def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path
             if bitmap.size != (1920, 1080) or max(ImageStat.Stat(bitmap).stddev) < 10:
                 raise Blocked(f"Blank or malformed {name} preview frame")
             bitmap.save(output_dir / f"preview_{name}.jpg", quality=92)
-            if name == "question_01":
-                bitmap.save(output_dir / "thumbnail.jpg", quality=92)
+
+        render_thumbnail(output_dir, timeline["edition"], mcqs, browser=browser,
+                         input_dir=input_dir, total_questions=len(mcqs))
 
         with subprocess.Popen(command, stdin=subprocess.PIPE) as ffmpeg:
             try:
@@ -307,6 +491,8 @@ def run(edition: str, *, input_dir: Path | None = None,
     _validate_inputs(timeline, items, voice, music)
     if not TEMPLATE.is_file():
         raise Blocked("The supplied Kinetic Prism template is missing")
+    if not THUMBNAIL_TEMPLATE.is_file():
+        raise Blocked("The supplied SwayamPrep thumbnail template is missing")
 
     mcqs = stage_items(items, bullets)
     output_dir.mkdir(parents=True, exist_ok=True)
@@ -383,7 +569,18 @@ def main():
     parser.add_argument("--music", type=Path, help="Reuse an existing 30-second stereo WAV; no generation occurs")
     parser.add_argument("--remix-audio", action="store_true",
                         help="Replace audio on an existing render without rerendering video frames")
+    parser.add_argument("--thumbnail-only", action="store_true",
+                        help="Render only thumbnail.jpg from an existing timeline without rerendering video")
     args = parser.parse_args()
+    if args.thumbnail_only:
+        base = ROOT / "outputs" / args.date
+        input_dir = args.input_dir or base / "corridor-pilot"
+        output_dir = args.output_dir or base / "kinetic-prism-review"
+        timeline = load(input_dir / "timeline.json")
+        thumb = render_thumbnail(output_dir, args.date, timeline.get("items", []),
+                                 input_dir=input_dir, total_questions=len(timeline.get("items", [])))
+        print(thumb)
+        return
     if args.remix_audio:
         base = ROOT / "outputs" / args.date
         input_dir = args.input_dir or base / "corridor-pilot"
