@@ -1,0 +1,458 @@
+"""Private V3 episode builder. Digest and MCQ sourcing stay in the existing pipeline."""
+
+from array import array
+from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from decimal import Decimal
+from hashlib import sha256
+import json
+import math
+import re
+import shutil
+import subprocess
+import time
+from urllib.parse import urlsplit
+
+from .audio import FPS, RATE, SAMPLES_PER_FRAME, make_captions, read_wav, write_wav
+from .content import Blocked, dump, load, sha
+from .lesson import render
+from .providers import TTS_MODEL, log
+from .teaching import assert_motion, teaching_inputs
+from .teaching_prompt import END, OPENING, START, STYLES, TELEGRAM
+from .v3_alignment import V3Synchronizer
+from .v3_content import DEFAULT_SCENE_MODELS, MODELS, balance_options, bullets_for, fingerprint, model_scenes, scripts_for
+
+WAIT_FRAMES = 5 * FPS
+CUE = "ଚେଷ୍ଟା କରନ୍ତୁ।"
+THINK_CUES = (
+    CUE,
+    "ଏବେ ମନେ ମନେ ଉତ୍ତରଟି ଭାବନ୍ତୁ।",
+    "କେଉଁ ବିକଳ୍ପ ଠିକ୍, ନିଜେ ଭାବନ୍ତୁ।",
+    "ଉତ୍ତର ଦେଖିବା ପୂର୍ବରୁ ନିଜେ ମିଳାନ୍ତୁ।",
+    "ଆପଣଙ୍କ ଉତ୍ତର କଣ ହେବ, ଭାବି ନିଅନ୍ତୁ।",
+)
+
+
+def story(items, scripts, approved, telegram=None, *, silent_think=False):
+    if telegram:
+        parts = urlsplit(telegram)
+        if parts.scheme != "https" or parts.netloc != "t.me" or not re.fullmatch(r"/(?:c/)?[A-Za-z0-9_]+/\d+/?", parts.path):
+            raise Blocked("Use the verified Telegram post for this edition's PDF")
+    beats = []
+
+    def add(role, spoken, *, index=None, label="", lang="or", **cue):
+        beats.append({"beat_id": f"v3-{len(beats)+1:03d}", "role": role, "item": index,
+                      "speech_text": spoken, "language": lang, "style": STYLES[role],
+                      "visual_cue": {"label": label, **cue}})
+
+    for label, line in (*OPENING, *(TELEGRAM if telegram else ()), START):
+        add("intro", line, label=label)
+    for i, item in enumerate(items):
+        key = item["question_id"]
+        script, packet = scripts[key], approved[key]
+        add("question", item["question_en"], index=i, lang="en")
+        add("paraphrase", script["paraphrase"].strip(), index=i)
+        if silent_think:
+            beats.append({"beat_id": f"v3-{len(beats)+1:03d}", "role": "think", "item": i,
+                          "speech_text": "", "language": "or", "style": STYLES["think"],
+                          "silent_wait": True, "visual_cue": {"label": ""}})
+        else:
+            add("think", THINK_CUES[i % len(THINK_CUES)], index=i)
+        add("reveal", f"Option {item['correct_option']}, {item['answer_en']}.", index=i, lang="en")
+        for n, (beat, bullet) in enumerate(zip(script["teaching"], packet["bullets"])):
+            add("teach", beat["speech"], index=i, label=bullet["text"], bullet=n, theme=packet["theme"],
+                fact_id=bullet["fact_id"], bullet_id=bullet["id"], group=bullet["group"])
+    add("outro", END[1], label=END[0])
+    return beats
+
+
+def write_review(directory, store, beats, items, telegram):
+    store.save_json(directory / "storyboard.json", {"version": 3, "telegram_pdf": telegram, "beats": beats})
+    script = ["# SwayamPrep V3 narration"]
+    answer = ["# Answer key", ""]
+    for beat in beats:
+        script += ["", f"## {beat['beat_id']} | {beat['role']}", "", beat["speech_text"]]
+    for n, item in enumerate(items, 1):
+        answer += [f"## {n}. {item['question_en']}", "",
+                   f"**{item['correct_option']}. {item['answer_en']}**", "", item["explanation_en"], ""]
+    for name, lines in (("odia_script.md", script), ("answer_key.md", answer)):
+        path = directory / name
+        path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        store.save(path)
+
+
+def speech_origin(samples):
+    step = RATE // 100
+    for i in range(0, len(samples), step):
+        window = samples[i:i+step]
+        if window and sum(int(x) ** 2 for x in window) >= len(window) * 180**2:
+            return i
+    return None
+
+
+def split_speech_batch(pcm, count):
+    if count == 1:
+        return [pcm]
+    duration = len(pcm) / (2 * RATE)
+    candidates = []
+    for threshold in ("-20dB", "-28dB", "-36dB"):
+        result = subprocess.run(
+            ["ffmpeg", "-hide_banner", "-f", "s16le", "-ar", str(RATE), "-ac", "1", "-i", "pipe:0",
+             "-af", f"silencedetect=noise={threshold}:d=0.35", "-f", "null", "-"],
+            input=pcm, capture_output=True, check=False, timeout=60)
+        if result.returncode:
+            continue
+        text = result.stderr.decode(errors="replace")
+        starts = [float(value) for value in re.findall(r"silence_start:\s*([\d.]+)", text)]
+        ends = [float(value) for value in re.findall(r"silence_end:\s*([\d.]+)", text)]
+        candidates = [(start, end, end - start) for start, end in zip(starts, ends)
+                      if start > 0.12 and end < duration - 0.12 and end - start >= 0.35]
+        if len(candidates) >= count - 1:
+            break
+    if len(candidates) < count - 1:
+        raise Blocked(f"TTS batch had {count} segments but fewer than {count - 1} verified pause boundaries")
+    chosen = sorted(sorted(candidates, key=lambda row: row[2], reverse=True)[:count - 1])
+    points = [0, *(round((start + end) * 0.5 * RATE) * 2 for start, end, _ in chosen), len(pcm)]
+    segments = [pcm[left:right] for left, right in zip(points, points[1:])]
+    if any(len(segment) < RATE for segment in segments):
+        raise Blocked("TTS pause detection produced an implausibly short speech segment")
+    return segments
+
+
+def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_seconds=0):
+    aligner, report = V3Synchronizer(), {}
+    elapsed, synthesized, reused, requests = 0., 0, 0, 0
+    last_tts_request = None
+    batches, pending = {}, 0
+    for beat in beats:
+        key = beat["beat_id"]
+        identity = [google.voice, beat["style"], beat["speech_text"]]
+        if beat.get("silent_wait"):
+            identity.append("silent-timer-v1")
+        old = directory if old_audio is None else old_audio
+        legacy = sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()[:24]
+        path = directory / f"speech-v3-{fingerprint([TTS_MODEL, *identity])}.wav"
+        if store.restore(path, media=True):
+            reused += 1
+        else:
+            source = next((candidate for candidate in (
+                old / path.name,
+                old / f"speech-v2-{legacy}.wav",
+            ) if candidate.is_file()), None)
+            if source:
+                read_wav(source.read_bytes())
+                if source.resolve() != path.resolve():
+                    shutil.copyfile(source, path)
+                store.save(path, media=True)
+                reused += 1
+            elif beat.get("silent_wait"):
+                write_wav(path, bytes(2 * (RATE // 4)))
+                store.save(path, media=True)
+            else:
+                batches.setdefault((beat["role"], beat["language"], beat["style"]), []).append((beat, path))
+                pending += 1
+
+    for (role, language, style), rows in batches.items():
+        for offset in range(0, len(rows), 4):
+            batch = rows[offset:offset + 4]
+            identity = [TTS_MODEL, google.voice, role, language, style,
+                        [[beat["beat_id"], beat["speech_text"]] for beat, _ in batch]]
+            batch_path = directory / f"speech-batch-v3-{fingerprint(identity)}.wav"
+            if store.restore(batch_path, media=True):
+                combined = read_wav(batch_path.read_bytes())
+                log("tts_batch_cache_hit", role=role, count=len(batch))
+            else:
+                if tts_gap_seconds > 0:
+                    if last_tts_request is not None:
+                        pause = tts_gap_seconds - (time.monotonic() - last_tts_request)
+                    else:
+                        from datetime import datetime, timezone
+
+                        usage_path = directory / "api_usage.json"
+                        usage = load(usage_path).get("calls", []) if usage_path.is_file() else []
+                        previous = next((row.get("at") for row in reversed(usage) if row.get("stage") == "tts"), None)
+                        age = (datetime.now(timezone.utc).timestamp() - datetime.fromisoformat(previous).timestamp()
+                               if previous else tts_gap_seconds)
+                        pause = tts_gap_seconds - age
+                    if pause > 0:
+                        log("tts_rate_limit_pause", seconds=round(pause, 1), beat=batch[0][0]["beat_id"])
+                        time.sleep(pause)
+                last_tts_request = time.monotonic()
+                data = google.speech([beat["speech_text"] for beat, _ in batch], role, delivery=style)
+                combined = read_wav(data)
+                write_wav(batch_path, combined)
+                store.save(batch_path, media=True)
+                requests += 1
+            pieces = split_speech_batch(combined, len(batch))
+            for (beat, path), pcm in zip(batch, pieces):
+                temp = path.with_suffix(".tmp")
+                write_wav(temp, pcm)
+                temp.replace(path)
+                store.save(path, media=True)
+            synthesized += len(batch)
+
+    if pending != sum(len(rows) for rows in batches.values()):
+        raise Blocked("Internal TTS batch accounting mismatch")
+
+    for beat in beats:
+        key = beat["beat_id"]
+        identity = [google.voice, beat["style"], beat["speech_text"]]
+        if beat.get("silent_wait"):
+            identity.append("silent-timer-v1")
+        path = directory / f"speech-v3-{fingerprint([TTS_MODEL, *identity])}.wav"
+        pcm = read_wav(path.read_bytes())
+        seconds = len(pcm) / (2 * RATE)
+        if beat.get("silent_wait"):
+            origin = 0
+            measured = {"spans": [], "coverage": 1, "heard_coverage": 1, "method": "silent-timer"}
+        else:
+            origin = speech_origin(array("h", pcm))
+            timing = directory / f"timing-v3-{fingerprint([sha(path), beat['language'], beat['speech_text'], 3])}.json"
+            start = time.monotonic()
+            if store.restore(timing):
+                measured = load(timing)
+            else:
+                try:
+                    measured = aligner.measure(pcm, beat, seconds)
+                except (RuntimeError, ImportError, OSError, ValueError, Blocked) as exc:
+                    measured = {"spans": [], "coverage": 0, "heard_coverage": 0, "error": type(exc).__name__}
+                if not measured.get("error"):
+                    store.save_json(timing, measured)
+            elapsed += time.monotonic() - start
+        role = beat["role"]
+        clean = (beat.get("silent_wait") or
+                 (origin is not None and min(measured["coverage"], measured["heard_coverage"]) >= .90))
+        if role in ("question", "reveal"):
+            clean = clean and measured.get("method") == "recognition+whisperx" and measured.get("critical_matched")
+        if role == "reveal":
+            clean = bool(clean and any(w["first"] == w["last"] == 1 for w in measured["spans"]))
+        report[key] = measured | {"role": role, "seconds": seconds, "audio": path.name,
+                                  "speech_origin": origin, "pass_for_release": bool(clean)}
+        store.save_json(directory / "alignment_status.json", report)
+        log("v3_audio", beat=key, role=role, seconds=round(seconds, 2), verified=bool(clean),
+            method=measured.get("method"), error=measured.get("error"))
+    return report, {"local_alignment_seconds": round(elapsed, 2), "tts_clips_new": synthesized,
+                    "tts_clips_reused": reused, "tts_requests_new": requests}
+
+
+def mix_wait(pcm, start):
+    samples = array("h", pcm)[start:]
+    length = WAIT_FRAMES * SAMPLES_PER_FRAME
+    if len(samples) > length:
+        raise Blocked("Countdown narration does not fit into five seconds")
+    output = array("h", samples)
+    output.extend([0] * (length - len(output)))
+    for n in range(5):
+        for i in range(RATE // 22):
+            s = n * RATE + i
+            volume = 340 if s < len(samples) else 1050
+            tick = volume * math.exp(-i / 200) * math.sin(2 * math.pi * 1180 * i / RATE)
+            output[s] = max(-32768, min(32767, output[s] + round(tick)))
+    return output.tobytes()
+
+
+def build_timeline(directory, edition, items, beats, report, *, glide_frames=0):
+    cursor, words, rows, track, intro = 0, [], [], bytearray(), 0
+    for index, beat in enumerate(beats):
+        data = report[beat["beat_id"]]
+        role = beat["role"]
+        pcm = read_wav((directory / data["audio"]).read_bytes())
+        onset = data.get("speech_origin")
+        if onset is None:
+            raise Blocked(f"No audible speech in {beat['beat_id']}")
+        # Trim just the detected leading silence and use the same offsets for sound and picture.
+        trim = max(0, onset - (0 if role in ("intro", "think") else RATE // 25))
+        if role == "think":
+            chunk = mix_wait(pcm, trim)
+            length = WAIT_FRAMES
+        else:
+            chunk = pcm[trim * 2:]
+            length = math.ceil(len(chunk) / (2 * SAMPLES_PER_FRAME))
+        track.extend(chunk)
+        track.extend(bytes(length * 2 * SAMPLES_PER_FRAME - len(chunk)))
+        cue = beat["visual_cue"]
+        row = {"kind": {"teach": "explanation", "think": "wait"}.get(role, role),
+               "item": beat["item"], "beat_id": beat["beat_id"], "start": cursor, "length": length,
+               "cue": cue, "spoken_spans": [], "visual_changes": [cursor]}
+        for w in data["spans"]:
+            left = max(0., w["start"] - trim / RATE)
+            right = min(length / FPS, w["end"] - trim / RATE)
+            if right <= left:
+                continue
+            span = w | {"segment": beat["beat_id"], "start": round(cursor / FPS + left, 5),
+                        "end": round(cursor / FPS + right, 5)}
+            words.append(span)
+            row["spoken_spans"].append(span)
+        if role == "intro":
+            row["intro_index"] = intro
+            intro += 1
+            row["visual_changes"] = list(range(cursor, cursor + length, 3 * FPS))
+        elif role == "think":
+            row["seconds"] = 5
+            row["visual_changes"] = list(range(cursor, cursor + length, FPS))
+        elif role == "teach":
+            row["bullet_at"] = cursor + math.ceil((onset - trim) / SAMPLES_PER_FRAME)
+            row["visual_changes"] += [row["bullet_at"], *range(cursor + 6*FPS, cursor + length, 6*FPS)]
+        elif role == "reveal":
+            row["reveal_verified"] = bool(data.get("pass_for_release"))
+            if beat.get("answer_starts_clip"):
+                row["reveal_at"] = cursor + math.ceil((onset - trim) / SAMPLES_PER_FRAME)
+                row["reveal_anchor"] = "answer clip speech onset"
+            elif data.get("method") == "recognition+whisperx":
+                anchor = next((w for w in row["spoken_spans"] if w["first"] == w["last"] == 1), None)
+                if anchor:
+                    row["reveal_at"] = math.ceil(anchor["start"] * FPS - 1e-9)
+        if role == "question":
+            row["visual_changes"] += [math.ceil(w["start"] * FPS - 1e-9) for w in row["spoken_spans"]]
+        if role not in ("intro", "teach", "think"):
+            row["visual_changes"] += list(range(cursor+6*FPS, cursor+length, 6*FPS))
+        rows.append(row)
+        cursor += length
+        if (glide_frames and role == "teach" and index+1 < len(beats)
+                and beats[index+1]["item"] not in (None, beat["item"])):
+            rows.append({"kind":"glide", "item":beat["item"], "start":cursor, "length":glide_frames,
+                         "cue":{}, "spoken_spans":[], "visual_changes":[cursor]})
+            track.extend(bytes(glide_frames * 2 * SAMPLES_PER_FRAME))
+            cursor += glide_frames
+    timeline = {"version": 3, "edition": edition, "fps": FPS, "frames": cursor,
+                "scenes": rows, "items": items, "words": words}
+    assert_motion(timeline)
+    write_wav(directory / "voice.wav", bytes(track))
+    dump(directory / "timeline.json", timeline)
+    dump(directory / "words.json", words)
+    (directory / "captions.vtt").write_text(make_captions(words), encoding="utf-8")
+    return timeline
+
+
+def write_forecast(directory, usage, status, report):
+    summary = load(usage.path)["by_stage"]
+    count = status["questions"]
+    scale = Decimal(20) / count
+    lines = ["# V3 pilot API cost and daily estimate", "",
+             "Measured usage, estimated at published standard rates. These are not confirmed charges.", "",
+             "| Stage | Pilot calls | Pilot estimated USD | Projected 20-question USD |",
+             "| --- | ---: | ---: | ---: |"]
+    for name in ("pdf_parse", "mcq", "mcq_qa", "teaching_bullets", "hydrogen", "tts",
+                 "scene_deepseek", "scene_hydrogen", "scene_neon", "scene_glm"):
+        data = summary.get(name, {})
+        pilot = Decimal(data.get("known_estimate_usd", 0))
+        if name == "tts":
+            frame_seconds = sum(row["seconds"] for row in report.values() if row["role"] not in ("intro", "outro"))
+            projected = f"${scale * Decimal(str(frame_seconds))*Decimal('0.000225'):.4f} audio, plus text"
+        elif not data:
+            projected = "Not measured (quiz reused)" if name in ("mcq", "mcq_qa", "pdf_parse") else "Not measured"
+        elif name in ("pdf_parse", "mcq", "mcq_qa"):
+            projected = "Do not scale fixed digest costs by question count"
+        else:
+            projected = f"${pilot*scale:.4f}"
+        lines.append(f"| {name} | {data.get('calls', 0)} | ${pilot:.4f} | {projected} |")
+    lines += ["", "The projection scales this two-topic pilot, not a completed 20-question run. "
+              "A daily video needs only one scene provider. TTS uses measured per-question audio seconds at the "
+              "through-December-2026 rate and assumes reusable welcome and sign-off. New digest parsing and "
+              "question QA are separate and depend on the edition, retries and accepted count.", "",
+              f"Local alignment: {status['local_alignment_seconds']:.2f} seconds. "
+              f"New speech clips: {status['tts_clips_new']}; reused in the latest run: {status['tts_clips_reused']}.",
+              "", "Rates: [Google Gemini](https://ai.google.dev/gemini-api/docs/pricing) and "
+              "[DeepSeek](https://api-docs.deepseek.com/quick_start/pricing/) and "
+              "[Z.ai](https://docs.z.ai/guides/overview/pricing)."]
+    for model, result in status["variants"].items():
+        lines.append(f"- {model}: {result['elapsed_seconds']:.2f} seconds for scene generation and rendering.")
+    (directory / "api_cost_forecast.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+
+def verify_opening(out, timeline):
+    duration = sum(s["length"] for s in timeline["scenes"] if s["kind"] == "intro") / FPS
+    result = subprocess.run(["ffmpeg", "-hide_banner", "-i", str(out), "-t", str(duration), "-an",
+                             "-vf", "fps=4,scale=320:180,freezedetect=n=-60dB:d=4.5", "-f", "null", "-"],
+                            capture_output=True, check=True, timeout=60)
+    if b"freeze_start" in result.stderr:
+        raise Blocked("Opening contains a visual hold longer than 4.5 seconds")
+
+
+def timing_summary(timeline):
+    checks = []
+    for i, item in enumerate(timeline["items"]):
+        rows = {r["kind"]: r for r in timeline["scenes"] if r["item"] == i}
+        checks.append({"question_id": item["question_id"], "letter": item["correct_option"],
+                       "measured_stem_spans": len(rows["question"]["spoken_spans"]),
+                       "countdown_frames": rows["wait"]["length"],
+                       "checkmark_frame": rows["reveal"].get("reveal_at"),
+                       "bullet_count": sum(r["kind"] == "explanation" and r["item"] == i
+                                           for r in timeline["scenes"])})
+    return checks
+
+
+def render_variant(variant, timeline):
+    now = time.monotonic()
+    result = {}
+    try:
+        out = render(variant)
+        result["output"] = str(out)
+        verify_opening(out, timeline)
+        result["opening_motion_review"] = "pass"
+    except (Blocked, OSError, ValueError, subprocess.SubprocessError) as exc:
+        result["error"] = str(exc)
+    result["render_seconds"] = round(time.monotonic() - now, 2)
+    return result
+
+
+def build(directory, store, google, usage, manifest, quiz, articles, *, prepare_only=False,
+          old_audio=None, telegram=None, providers=DEFAULT_SCENE_MODELS, allow_paid_neon=False):
+    items = teaching_inputs(balance_options(quiz, manifest["edition"]), articles)
+    approved = bullets_for(directory, store, google, items)
+    scripts = scripts_for(directory, store, google, items, approved)
+    beats = story(items, scripts, approved, telegram)
+    write_review(directory, store, beats, items, telegram)
+    if prepare_only:
+        return
+    report, performance = audio_for(directory, store, google, beats, old_audio=old_audio)
+    timeline = build_timeline(directory, manifest["edition"], items, beats, report)
+    warnings = [k for k, v in report.items() if not v["pass_for_release"]]
+    counts = Counter(q["correct_option"] for q in items)
+    status = {"edition": manifest["edition"], "questions": len(items), "option_counts": dict(counts),
+              "public_release": False, "unverified_beats": warnings, "variants": {},
+              "timing_checks": timing_summary(timeline), **performance}
+    prior_path = directory / "comparison.json"
+    prior = load(prior_path).get("variants", {}) if prior_path.is_file() else {}
+    for provider in MODELS:
+        if provider not in providers and provider in prior:
+            status["variants"][provider] = prior[provider]
+    pending = {}
+    for provider in dict.fromkeys(providers):
+        now = time.monotonic()
+        result = {"model": MODELS[provider]}
+        try:
+            scenes = model_scenes(directory, store, google, usage, items, approved, provider,
+                                  allow_paid_neon=allow_paid_neon)
+            variant = directory / provider
+            variant.mkdir(exist_ok=True)
+            dump(variant / "timeline.json", timeline | {"backgrounds": scenes, "background_model": MODELS[provider]})
+            for name in ("voice.wav", "captions.vtt", "answer_key.md"):
+                shutil.copyfile(directory / name, variant / name)
+            pending[provider] = variant
+        except (Blocked, OSError, ValueError, subprocess.SubprocessError) as exc:
+            result["error"] = str(exc)
+            log("v3_variant_blocked", model=MODELS[provider], reason=str(exc))
+        result["elapsed_seconds"] = round(time.monotonic() - now, 2)
+        status["variants"][provider] = result
+        store.save_json(directory / "comparison.json", status)
+    if pending:
+        with ThreadPoolExecutor(max_workers=min(2, len(pending))) as pool:
+            renders = {pool.submit(render_variant, variant, timeline): provider for provider, variant in pending.items()}
+            for job in as_completed(renders):
+                provider = renders[job]
+                result = job.result()
+                row = status["variants"][provider]
+                row.update(result)
+                row["elapsed_seconds"] = round(row["elapsed_seconds"] + row["render_seconds"], 2)
+                log("v3_variant_rendered", **row)
+                store.save_json(directory / "comparison.json", status)
+    for provider in MODELS:
+        separate_usage = directory / provider / "api_usage.json"
+        if separate_usage.is_file():
+            for call in load(separate_usage)["calls"]:
+                if call["stage"] == f"scene_{provider}" and call not in usage.rows:
+                    usage.rows.append(call)
+    usage.write_summary()
+    write_forecast(directory, usage, status, report)
+    return status

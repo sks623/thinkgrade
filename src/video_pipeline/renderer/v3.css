@@ -1,0 +1,74 @@
+.v3-root {
+  --paper: #eaf2ee;
+  --ink: #112923;
+  --forest: #132923;
+  --accent: #f3ce69;
+  --muted: #a8c0b4;
+  background: var(--forest);
+  color: var(--paper);
+  font-family: "Segoe UI", "Noto Sans Oriya", sans-serif;
+  letter-spacing: 0;
+}
+.v3-root *, .v3-root *::before, .v3-root *::after {box-sizing:border-box; letter-spacing:0}
+.v3-brand {display:flex; gap:15px; align-items:center; font-size:22px; font-weight:650}
+.v3-brand b {display:grid; place-items:center; width:42px; height:42px; background:var(--accent); color:var(--ink); font-size:16px}
+.v3-intro {position:absolute; inset:0; overflow:hidden; padding:53px 66px; background:#142d28}
+.v3-intro.panel-1 {background:#1b3340}
+.v3-intro.panel-2 {background:#2c2f28}
+.v3-intro-mast {position:absolute; left:69px; top:215px; width:680px; z-index:1}
+.v3-intro-mast time {font-size:23px; color:#bbcfc3; font-variant-numeric:tabular-nums}
+.v3-intro h1 {margin:22px 0 31px; font-family:Georgia, serif; font-weight:500; font-size:65px; line-height:1.1; color:#f6f7ef}
+.v3-issue-count {display:flex; gap:13px; align-items:center; color:var(--accent); font-size:23px; font-weight:600}
+.v3-issue-count i {width:5px; height:5px; background:currentColor; transform:rotate(45deg)}
+.v3-opening-board {position:absolute; left:766px; top:100px; width:441px; height:495px; padding:30px;
+  border:1px solid #9bbaad88; background:#eaf2ee0e; box-shadow:32px 38px 0 #080e0b44; overflow:hidden}
+.v3-opening-board::after {content:""; position:absolute; inset:0; pointer-events:none; border-left:5px solid #ffcf6e88}
+.board-top {display:flex; justify-content:space-between; padding-bottom:19px; border-bottom:1px solid #a6c2b055}
+.board-top span, .board-prompt i, .board-row i {display:block; height:8px; background:#9bbcaf80; width:103px}
+.board-top span:last-child {width:39px; background:var(--accent)}
+.board-prompt {display:grid; gap:13px; padding:31px 0}
+.board-prompt i {width:82%; height:15px; background:#ebf4ebbb}
+.board-prompt i:last-child {width:56%}
+.board-row {height:61px; display:flex; gap:19px; align-items:center; border-top:1px solid #a6c2b044}
+.board-row b {font:600 24px Georgia, serif; color:#e8d4a1}
+.board-row i {width:60%; height:6px}
+.board-trace {position:absolute; left:0; top:160px; width:100%; height:100px}
+.board-trace path {fill:none; stroke:var(--accent); stroke-width:4; stroke-linecap:round}
+.v3-quiz {position:absolute; inset:0; padding:37px 76px 42px; background:var(--paper); color:var(--ink)}
+.v3-quiz-meta {height:64px; display:flex; align-items:flex-start; border-bottom:1px solid #8ca298; padding-top:5px;
+  font-size:23px; font-weight:700; font-variant-numeric:tabular-nums}
+.v3-quiz-meta small {color:#4b6459; font-size:19px; font-weight:500}
+.v3-quiz h2 {font-family:Georgia, serif; font-weight:500; font-size:52px; line-height:1.11; margin:23px 0 18px;
+  min-height:145px; max-height:220px; overflow-wrap:anywhere; align-content:center}
+.v3-quiz h2 span {position:relative; display:inline-block; max-width:100%; color:inherit}
+.v3-quiz h2 .speaking {color:#126859}
+.v3-quiz h2 .spoken {color:#315f56}
+.v3-quiz h2 i {position:absolute; bottom:-1px; left:0; width:100%; height:4px; border-radius:3px 1px 3px 1px;
+  background:#2b7867; transform-origin:left center}
+.v3-options {margin:0; padding:0; list-style:none; display:grid; grid-template-rows:repeat(4, 74px); gap:8px}
+.v3-options li {background:#dbe8e0; border:1px solid #bccfc3; border-radius:5px; min-width:0; display:grid;
+  grid-template-columns:49px minmax(0,1fr) 48px; align-items:center; column-gap:18px; padding:5px 21px; font-weight:550}
+.v3-options li span {line-height:1.08; overflow-wrap:anywhere}
+.v3-options li b {display:grid; place-items:center; width:43px; height:42px; border:1px solid #8aa69a;
+  color:#22473c; font-size:25px; border-radius:4px}
+.v3-options li.correct {background:#f4d36c; border-color:#aa8131; color:#142c24}
+.v3-options li.correct b {border-color:#ad8833}
+.v3-check {height:44px; width:44px; stroke:#164c3c; fill:none; stroke-width:6; stroke-linejoin:round; stroke-linecap:round}
+.v3-clock {position:absolute; z-index:2; top:30px; right:76px; width:62px; height:62px; display:grid; place-items:center;
+  color:#153b2f; font-size:27px; font-variant-numeric:tabular-nums}
+.v3-clock svg {position:absolute; inset:0; width:100%; height:100%; fill:none; stroke-width:4.5}
+.v3-clock .rail {stroke:#9cbaad}
+.v3-clock .sweep {stroke:#185b4b; stroke-linecap:round}
+.v3-teaching {position:absolute; inset:0; overflow:hidden; background:#162824; isolation:isolate}
+.v3-model {position:absolute; top:0; right:-6px; width:800px; height:720px; object-fit:contain; opacity:.45; filter:saturate(.58)}
+.v3-shade {position:absolute; inset:0; z-index:1; background:linear-gradient(90deg,#162824 3%,#162824 38%,#162824e8 54%,#16282448 82%,#1628245a)}
+.v3-teaching ul {position:absolute; z-index:2; left:78px; right:249px; top:72px; bottom:56px; list-style:none;
+  display:flex; flex-direction:column; justify-content:center; gap:28px; margin:0; padding:0}
+.v3-teaching li {color:#d0e0d8; padding:0 0 9px 37px; position:relative; font-size:31px; line-height:1.17;
+  font-weight:550; overflow-wrap:anywhere}
+.v3-teaching li.active {color:#fff8dc}
+.v3-bullet-mark {width:9px; height:9px; border:1.5px solid #a8c0b4; position:absolute; left:2px; top:14px; transform:rotate(45deg)}
+.v3-teaching .active .v3-bullet-mark {border-color:var(--accent); background:var(--accent)}
+.v3-teaching li small {display:block; color:#b9cfc2; font-size:16px; padding-bottom:5px; font-weight:600}
+.v3-bullet-text {padding-bottom:4px; box-decoration-break:clone; -webkit-box-decoration-break:clone;
+  background:linear-gradient(93deg,#d7aa48,var(--accent) 70%,#edc25485) left bottom / 0 3px no-repeat}

@@ -1,0 +1,56 @@
+# Local account credentials and environment configuration
+.env
+.env.*
+!.env.example
+CONTEXT.md
+api keys.xlsx
+**/api keys.xlsx
+*.xlsx
+auth_url.txt
+client_secret*.json
+*oauth*.json
+*credentials*.json
+token.json
+**/token.json
+secrets/
+.secrets/
+
+# Private source material and generated daily editions
+/downloads/
+/raw/
+/outputs/
+/inputs/
+/data/phase1/
+/data/phase2/
+/data/sessions/
+*.mp4
+*.wav
+*.mp3
+*.vtt
+*.transfer
+
+# Python and Node build/runtime files
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+node_modules/
+**/node_modules/
+dist/
+build/
+*.spec
+
+# Local logs, browser state and editor files
+*.log
+logs/
+playwright-report/
+test-results/
+blob-report/
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+.DS_Store

@@ -1,0 +1,109 @@
+name: SwayamPrep Daily YouTube Lesson
+
+on:
+  workflow_run:
+    workflows: ["SwayamPrep Cloud Digest"]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '47 6 * * *' # 12:17 IST
+    - cron: '47 12 * * *' # 18:17 IST
+  workflow_dispatch:
+    inputs:
+      edition:
+        description: Edition date (YYYY-MM-DD), blank means today in India
+        type: string
+      mode:
+        description: Render a five-question pilot or upload the full episode privately
+        type: choice
+        options: [pilot, private]
+        default: pilot
+
+permissions:
+  contents: read
+
+concurrency:
+  group: swayamprep-youtube
+  cancel-in-progress: false
+
+jobs:
+  lesson:
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'workflow_run' && github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'schedule' && vars.VIDEO_AUTOMATION_ENABLED == 'true') ||
+      (github.event_name == 'schedule' && vars.VIDEO_AUTOMATION_ENABLED == 'true')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11.14'
+      - name: Install Drive client
+        run: python -m pip install -r src/video_pipeline/requirements.txt
+      - name: Check whether the final PDF is ready
+        id: ready
+        env:
+          EDITION: ${{ inputs.edition }}
+          VIDEO_DRIVE_FOLDER: ${{ vars.VIDEO_DRIVE_FOLDER }}
+          VIDEO_DRIVE_OAUTH_JSON: ${{ secrets.VIDEO_DRIVE_OAUTH_JSON }}
+        shell: bash
+        run: |
+          python - <<'PY'
+          import os
+          from datetime import datetime
+          from src.video_pipeline.__main__ import dates, root_folder
+          from src.video_pipeline.providers import Drive
+          from src.video_pipeline.youtube import IST
+          edition = os.environ.get("EDITION") or datetime.now(IST).date().isoformat()
+          dates(edition)
+          drive = Drive()
+          day = drive.find(root_folder(drive, "finished-digests"), edition)
+          ready = bool(day and drive.find(day["id"], "ready.json"))
+          print(f"{edition}: {'ready' if ready else 'waiting for final digest'}")
+          with open(os.environ["GITHUB_OUTPUT"], "a") as out:
+              print(f"ready={str(ready).lower()}", file=out)
+          PY
+      - uses: actions/setup-node@v4
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          node-version: '22.16.0'
+      - uses: actions/cache@v4
+        if: steps.ready.outputs.ready == 'true'
+        with:
+          path: |
+            src/video_pipeline/renderer/.baked-watch
+            ~/.cache/huggingface/hub
+          key: video-linux-${{ hashFiles('src/video_pipeline/requirements-media.txt', 'src/video_pipeline/audio.py', 'src/video_pipeline/renderer/package-lock.json', 'src/video_pipeline/renderer/index.jsx') }}
+      - name: Install render and word alignment dependencies
+        if: steps.ready.outputs.ready == 'true'
+        run: |
+          python -m pip install -r src/video_pipeline/requirements-corridor.txt
+          python -m playwright install --with-deps chromium
+          npm ci --prefix src/video_pipeline/renderer --no-audit --no-fund
+          ffmpeg -version
+          echo "VIDEO_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+      - name: Produce or review the lesson
+        if: steps.ready.outputs.ready == 'true'
+        env:
+          EDITION: ${{ inputs.edition }}
+          MODE: ${{ inputs.mode }}
+          VIDEO_FREE_GEMINI_CONFIRMED: ${{ vars.VIDEO_FREE_GEMINI_CONFIRMED }}
+          VIDEO_DRIVE_FOLDER: ${{ vars.VIDEO_DRIVE_FOLDER }}
+          VIDEO_YOUTUBE_CHANNEL: ${{ vars.VIDEO_YOUTUBE_CHANNEL }}
+          VIDEO_VOICE: ${{ vars.VIDEO_VOICE }}
+          VIDEO_DRIVE_OAUTH_JSON: ${{ secrets.VIDEO_DRIVE_OAUTH_JSON }}
+          VIDEO_YOUTUBE_OAUTH_JSON: ${{ secrets.VIDEO_YOUTUBE_OAUTH_JSON }}
+          VIDEO_UPLOAD_STATE_KEY: ${{ secrets.VIDEO_UPLOAD_STATE_KEY }}
+          VIDEO_DEEPSEEK_API_KEY: ${{ secrets.VIDEO_DEEPSEEK_API_KEY }}
+          VIDEO_GEMINI_API_KEY: ${{ secrets.VIDEO_GEMINI_API_KEY }}
+        shell: bash
+        run: |
+          if [[ -z "$MODE" ]]; then MODE=private; fi
+          case "$MODE" in
+            pilot) args=(video --limit 5) ;;
+            private) args=(video --limit 20 --upload) ;;
+            *) exit 2 ;;
+          esac
+          if [[ -n "$EDITION" ]]; then args+=(--date "$EDITION"); fi
+          python -m src.video_pipeline.cloud_daily "${args[@]}"

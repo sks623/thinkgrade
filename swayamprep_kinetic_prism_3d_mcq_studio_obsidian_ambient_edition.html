@@ -1,0 +1,3876 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwayamPrep — Kinetic Prism 3D MCQ Studio (Obsidian Ambient Edition)</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans, Inter & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+          },
+          colors: {
+            obsidian: '#07090F',
+            midnight: '#0D1322',
+            slab: '#11182B',
+            champagne: '#E5C17B',
+            champagneBright: '#F6DFB0',
+            ivory: '#F8FAFC',
+            emeraldTeal: '#2DD4BF'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% -12%, #131B31 0%, #07090F 54%, #04060A 100%);
+      color: #F8FAFC;
+      font-family: 'Plus Jakarta Sans', 'Inter', system-ui, sans-serif;
+    }
+
+    /* Apple-Pro Stage Monitor Frame */
+    .studio-bezel {
+      box-shadow:
+        0 0 0 1px rgba(255, 255, 255, 0.09),
+        0 0 0 4px rgba(7, 9, 15, 0.94),
+        0 32px 84px -18px rgba(0, 0, 0, 0.96),
+        0 0 110px -38px rgba(229, 193, 123, 0.18);
+    }
+
+    /* Champagne Gold Primary CTA */
+    .btn-champagne {
+      background: linear-gradient(135deg, #C99D4E 0%, #E5C17B 50%, #F6DFB0 100%);
+      box-shadow: 0 8px 24px -6px rgba(229, 193, 123, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.58);
+    }
+    .btn-champagne:hover:not(:disabled) {
+      filter: brightness(1.06);
+      box-shadow: 0 12px 28px -4px rgba(229, 193, 123, 0.58), inset 0 1px 0 rgba(255, 255, 255, 0.72);
+    }
+    .btn-champagne:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Precision Range Sliders */
+    input[type="range"].pro-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 41, 59, 0.9);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].pro-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #E5C17B;
+      border: 2px solid #07090F;
+      box-shadow: 0 0 10px rgba(229, 193, 123, 0.8);
+      cursor: pointer;
+    }
+    input[type="range"].pro-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #E5C17B;
+      border: 2px solid #07090F;
+      box-shadow: 0 0 10px rgba(229, 193, 123, 0.8);
+      cursor: pointer;
+    }
+
+    /* Refined Scrollbar */
+    .pro-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .pro-scroll::-webkit-scrollbar-track {
+      background: rgba(13, 19, 34, 0.55);
+    }
+    .pro-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.42);
+      border-radius: 999px;
+    }
+    .pro-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(229, 193, 123, 0.55);
+    }
+
+    /* Keep 16:9 monitor + transport + audio deck cleanly balanced on desktop */
+    @media (min-width: 1024px) {
+      .stage-fit {
+        max-width: min(100%, calc((100vh - 282px) * 16 / 9));
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-champagne/30 selection:text-amber-100">
+
+  <!-- ==================== TOP APPLE-PRO STUDIO HEADER ==================== -->
+  <header class="w-full sticky top-0 z-30 border-b border-white/[0.08] bg-[#07090F]/92 backdrop-blur-xl">
+    <div class="max-w-[1660px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity + Quick MCQ Switcher -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="headerLogoSlot" class="w-9 h-9 rounded-xl bg-midnight border border-champagne/40 flex items-center justify-center shadow-lg shadow-amber-500/10">
+            <!-- Vector SwayamPrep Logo -->
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm sm:text-[15px] tracking-tight text-ivory">SwayamPrep</span>
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-champagne/15 text-champagne border border-champagne/35">Obsidian Ambient</span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden xl:block">Kinetic Prism 3D MCQ Studio • 180° Spatial Flip + Procedural Audio</p>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-white/10 hidden md:block"></div>
+
+        <!-- Quick-Jump MCQ Switcher -->
+        <div id="quickJumpBar" class="flex items-center gap-1.5 overflow-x-auto max-w-[44vw] md:max-w-[30vw] py-0.5 pro-scroll">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Right: Resolution, JSON Editor, WAV Bed Export & Master Video Export -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- Resolution Toggle -->
+        <div class="inline-flex rounded-xl bg-obsidian p-0.5 border border-white/10">
+          <button id="btnRes1080" type="button" class="px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#161F36] text-champagne border border-champagne/35 transition">1080p HD</button>
+          <button id="btnRes720" type="button" class="px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition">720p</button>
+        </div>
+
+        <!-- Edit / Paste MCQs (JSON) -->
+        <button id="btnOpenDrawer" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-midnight hover:bg-slate-800/90 text-ivory border border-white/10 hover:border-champagne/40 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-champagne" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          <span>Edit / Paste MCQs (JSON)</span>
+        </button>
+
+        <!-- One-Click 30s Seamless WAV Bed Export -->
+        <button id="btnExportWav" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-midnight hover:bg-slate-800/90 text-emeraldTeal border border-emeraldTeal/35 hover:border-emeraldTeal/60 transition flex items-center gap-1.5" title="Offline-render a seamless 30s 16-bit PCM WAV ambient bed for DaVinci Resolve">
+          <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.1" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 19V6l12-3v13M9 19c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2zm12-3c0 1.105-1.343 2-3 2s-3-.895-3-2 1.343-2 3-2 3 .895 3 2z"/></svg>
+          <span id="wavBtnLabel">Export 30s WAV Bed</span>
+        </button>
+
+        <!-- Primary Video + Audio Export CTA -->
+        <button id="btnExportVideo" type="button" class="btn-champagne px-3.5 sm:px-4 py-2 rounded-xl text-obsidian font-extrabold text-xs flex items-center gap-1.5 transition">
+          <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+          <span>Render &amp; Export (.webm)</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main class="flex-1 w-full max-w-[1660px] mx-auto px-3 sm:px-5 py-3 flex flex-col justify-between gap-2.5">
+
+    <!-- 16:9 MASTER COMPOSITOR MONITOR -->
+    <section class="w-full flex items-center justify-center">
+      <div class="stage-fit w-full relative aspect-video rounded-2xl overflow-hidden bg-obsidian studio-bezel select-none">
+        <!-- Visible 1920x1080 Hybrid Compositor Canvas -->
+        <canvas id="masterCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Discreet Monitor Readout (Excluded from Exported Video) -->
+        <div class="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2">
+          <span id="stageStatusPill" class="px-2.5 py-0.5 rounded-md bg-obsidian/80 backdrop-blur-md border border-white/10 text-[10px] font-mono text-slate-300">
+            1920×1080 KINETIC PRISM • 3D CYCLORAMA
+          </span>
+        </div>
+
+        <!-- Audio Unlock Pill (auto-hides once user interacts and AudioContext is running) -->
+        <button id="btnUnlockAudio" type="button" class="absolute top-3 right-3 px-3 py-1.5 rounded-full bg-midnight/85 hover:bg-midnight border border-champagne/45 text-[11px] font-semibold text-champagne backdrop-blur-md shadow-xl flex items-center gap-1.5 transition">
+          <span class="w-2 h-2 rounded-full bg-champagne animate-pulse"></span>
+          <span>Enable Obsidian Ambient Audio</span>
+        </button>
+
+        <!-- Interactive 3D Angle Reset Pill -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-2">
+          <button id="btnResetOrbit" type="button" class="hidden px-2.5 py-1 rounded-lg bg-champagne/20 hover:bg-champagne/30 border border-champagne/50 text-[10px] font-mono font-bold text-champagne backdrop-blur-md transition">
+            Reset 3D Angle
+          </button>
+        </div>
+
+        <!-- HD WebM Render Progress Modal -->
+        <div id="renderOverlay" class="hidden absolute inset-0 z-20 bg-[#05070E]/90 backdrop-blur-md flex items-center justify-center p-4">
+          <div class="w-full max-w-md rounded-2xl bg-midnight border border-champagne/40 p-6 text-center shadow-2xl">
+            <div class="flex items-center justify-center gap-2.5 mb-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+              <h3 id="renderHeading" class="font-extrabold text-base sm:text-lg text-white">Rendering Master Video...</h3>
+            </div>
+            <p id="renderDetail" class="text-xs text-slate-400 mb-5">Baking 60fps Kinetic Prism 3D + Obsidian Ambient &amp; SFX to WebM</p>
+
+            <div class="w-full h-2.5 rounded-full bg-slate-800/90 border border-white/10 overflow-hidden mb-2">
+              <div id="renderProgressFill" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-champagne to-emeraldTeal transition-all duration-75" style="width: 0%"></div>
+            </div>
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 mb-5">
+              <span id="renderPctText" class="text-champagne font-bold">0%</span>
+              <span id="renderMcqStatus">MCQ 01 / 03</span>
+              <span id="renderEtaText">ETA: --s</span>
+            </div>
+
+            <button id="btnCancelRender" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-red-950/75 text-slate-200 hover:text-red-300 border border-slate-700 hover:border-red-500/40 transition">
+              Cancel Render
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== TRANSPORT + OBSIDIAN AMBIENT AUDIO MIXER DECK ==================== -->
+    <section class="w-full rounded-2xl bg-[#0A0F1D]/95 border border-white/[0.08] px-3.5 sm:px-5 py-3 shadow-2xl flex flex-col gap-2.5">
+
+      <!-- Master Timeline Scrubber -->
+      <div class="relative select-none pt-0.5">
+        <div id="timelineTooltip" class="hidden pointer-events-none absolute -top-8 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-obsidian border border-champagne/45 text-[10px] font-mono text-slate-100 whitespace-nowrap shadow-xl z-20">
+          Q01 • Arrival • 00:00.0
+        </div>
+        <div id="timelineTrack" class="relative w-full h-3.5 rounded-full bg-slate-900/95 border border-white/10 overflow-hidden cursor-pointer flex">
+          <!-- Populated dynamically -->
+        </div>
+        <div id="timelinePlayhead" class="pointer-events-none absolute top-[-2px] bottom-[-2px] w-1 rounded-full bg-white shadow-[0_0_12px_rgba(229,193,123,0.95)] z-10" style="left: 0%">
+          <div class="w-3 h-3 rounded-full bg-champagne border-2 border-obsidian -ml-[4px] -mt-[3px]"></div>
+        </div>
+      </div>
+
+      <!-- Row 1: Playback Transport, Phase Jumps & Timing Sliders -->
+      <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-2.5">
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Play / Pause -->
+          <button id="btnPlayPause" type="button" class="px-3.5 py-2 rounded-xl bg-ivory hover:bg-white text-obsidian font-extrabold text-xs flex items-center gap-1.5 transition shadow min-w-[92px] justify-center">
+            <svg id="iconPause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>
+            <svg id="iconPlay" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="labelPlayPause">Pause</span>
+          </button>
+
+          <!-- Prev / Restart / Next -->
+          <div class="inline-flex items-center rounded-xl bg-obsidian border border-white/10 p-0.5">
+            <button id="btnPrevMcq" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Previous MCQ">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="btnRestart" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-champagne hover:bg-slate-800 transition" title="Restart from Q01">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+            <button id="btnNextMcq" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Next MCQ">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <!-- Timecode -->
+          <div class="px-2.5 py-1.5 rounded-xl bg-obsidian border border-white/10 font-mono text-[11px] text-slate-300">
+            <span id="timeNow" class="text-champagne font-bold">00:00.0</span>
+            <span class="text-slate-600 mx-0.5">/</span>
+            <span id="timeTotal">00:59.4</span>
+          </div>
+
+          <div class="h-5 w-px bg-white/10 hidden sm:block"></div>
+
+          <!-- Quick Phase Jump Pills -->
+          <div class="flex items-center gap-1 flex-wrap">
+            <button data-phase="timer" class="phase-jump-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-midnight hover:bg-slate-800 text-champagne border border-white/[0.08] transition">Bezel Timer</button>
+            <button data-phase="reveal" class="phase-jump-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-midnight hover:bg-slate-800 text-emeraldTeal border border-white/[0.08] transition">3D Fold Reveal</button>
+            <button data-phase="flip" class="phase-jump-btn px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-midnight hover:bg-slate-800 text-sky-300 border border-white/[0.08] transition">180° Flip Notes</button>
+          </div>
+        </div>
+
+        <!-- Timing Sliders -->
+        <div class="flex flex-wrap items-center gap-2.5 xl:justify-end">
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-obsidian border border-white/10 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Timer</span>
+            <input id="sliderTimer" type="range" min="3" max="10" step="0.5" value="5.5" class="pro-slider w-16 sm:w-20" />
+            <span id="valTimer" class="font-mono font-bold text-champagne w-7 text-right">5.5s</span>
+          </label>
+
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-obsidian border border-white/10 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Notes Hold</span>
+            <input id="sliderNotes" type="range" min="5" max="14" step="0.5" value="8.0" class="pro-slider w-16 sm:w-20" />
+            <span id="valNotes" class="font-mono font-bold text-emeraldTeal w-8 text-right">8.0s</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Row 2: OBSIDIAN AMBIENT & GLASS CHIMES VOICEOVER-SAFE AUDIO STUDIO BAR -->
+      <div class="pt-2.5 border-t border-white/[0.07] flex flex-wrap items-center justify-between gap-2.5">
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Audio Engine Badge -->
+          <div class="flex items-center gap-2 pr-1">
+            <span class="text-[10px] font-mono font-bold uppercase tracking-wider text-champagne/90">Audio Engine</span>
+            <span id="chordReadout" class="px-2 py-0.5 rounded-md bg-obsidian border border-white/10 text-[10px] font-mono text-slate-300">Cmaj9 • 58 BPM</span>
+          </div>
+
+          <!-- Toggle: Obsidian Ambient Pad -->
+          <button id="btnAmbientToggle" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-champagne/15 text-champagne border border-champagne/40 transition flex items-center gap-1.5">
+            <span id="dotAmbient" class="w-1.5 h-1.5 rounded-full bg-champagne"></span>
+            <span>Obsidian Ambient Pad</span>
+          </button>
+
+          <!-- Toggle: Micro-SFX -->
+          <button id="btnSfxToggle" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-emeraldTeal/15 text-emeraldTeal border border-emeraldTeal/40 transition flex items-center gap-1.5">
+            <span id="dotSfx" class="w-1.5 h-1.5 rounded-full bg-emeraldTeal"></span>
+            <span>Micro-SFX</span>
+          </button>
+
+          <!-- Toggle: Voice-Safe EQ (-3dB Mid Dip @ 1.2kHz) -->
+          <button id="btnVoiceEqToggle" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-sky-500/15 text-sky-300 border border-sky-400/40 transition flex items-center gap-1.5" title="Applies a -3dB peaking dip at 1.2 kHz on the music bus for effortless narration clarity">
+            <span id="dotVoiceEq" class="w-1.5 h-1.5 rounded-full bg-sky-300"></span>
+            <span>Voice-Safe EQ (-3dB Mid Dip)</span>
+          </button>
+
+          <!-- Toggle: Auto-Swell on Timer (+2.5dB) -->
+          <button id="btnAutoSwellToggle" type="button" class="px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-amber-500/15 text-amber-200 border border-amber-400/40 transition flex items-center gap-1.5" title="Smoothly lifts ambient music by +2.5 dB during silent thinking timer and ducks back during explanation">
+            <span id="dotAutoSwell" class="w-1.5 h-1.5 rounded-full bg-amber-300"></span>
+            <span>Auto-Swell on Timer</span>
+          </button>
+        </div>
+
+        <!-- Right: Calibrated dB Music Fader + Live Mini Spectrum/Level Meter -->
+        <div class="flex flex-wrap items-center gap-3">
+          <label class="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-obsidian border border-white/10 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Music Level</span>
+            <input id="sliderMusicDb" type="range" min="-32" max="-8" step="1" value="-22" class="pro-slider w-20 sm:w-24" />
+            <span id="valMusicDb" class="font-mono font-bold text-champagne whitespace-nowrap">-22 dB <span class="text-[10px] text-emeraldTeal font-normal">(Voice-Safe)</span></span>
+          </label>
+
+          <!-- Live Mini Audio Spectrum / Level Meter Canvas -->
+          <div class="flex items-center gap-2 px-2.5 py-1 rounded-xl bg-obsidian border border-white/10">
+            <span class="text-[9px] font-mono uppercase tracking-wider text-slate-500">OUT</span>
+            <canvas id="audioMeterCanvas" width="96" height="20" class="w-24 h-5 block rounded-sm"></canvas>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ZERO-DAILY-CODING JSON BATCH MODAL DRAWER ==================== -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 z-40 bg-black/72 backdrop-blur-sm"></div>
+  <aside id="jsonDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-[#070B15] border-l border-white/10 shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <div class="px-5 py-4 border-b border-white/10 bg-midnight flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="font-extrabold text-base text-white">Zero-Daily-Coding MCQ Batch Editor</h2>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-champagne/15 text-champagne border border-champagne/35">Up to 20 MCQs</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">Paste your daily UPSC / OPSC / SSC Current Affairs JSON array and render immediately.</p>
+      </div>
+      <button id="btnCloseDrawer" type="button" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 transition" aria-label="Close">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <div class="px-5 py-3 border-b border-white/[0.08] bg-obsidian flex flex-wrap items-center gap-2">
+      <button id="btnCopyPrompt" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-champagne/15 hover:bg-champagne/25 text-champagne border border-champagne/35 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        <span>Copy AI Prompt</span>
+      </button>
+      <button id="btnLoadPreset5" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-emeraldTeal border border-emeraldTeal/30 transition">
+        Load 5-MCQ Preset
+      </button>
+      <button id="btnResetDemo3" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-300 border border-white/10 transition">
+        Reset 3 Core Demos
+      </button>
+    </div>
+
+    <div class="px-5 py-2.5 border-b border-white/[0.08] bg-[#090F1E] flex flex-wrap items-center justify-between gap-2">
+      <div id="jsonValidationBadge" class="flex items-center gap-2 text-xs font-mono text-emeraldTeal">
+        <span class="w-2 h-2 rounded-full bg-emeraldTeal"></span>
+        <span>Valid JSON • 3 MCQs</span>
+      </div>
+      <span class="text-[10px] font-mono text-slate-500">Categories: ECONOMY • SCIENCE &amp; SPACE • POLITY • ENVIRONMENT • DEFENCE</span>
+    </div>
+
+    <div class="flex-1 p-4 overflow-hidden flex flex-col">
+      <textarea id="jsonEditor" spellcheck="false" class="w-full h-full flex-1 p-4 rounded-xl bg-[#04060C] border border-white/10 focus:border-champagne/60 focus:outline-none font-mono text-xs leading-relaxed text-slate-200 resize-none pro-scroll"></textarea>
+    </div>
+
+    <div class="px-5 py-3.5 border-t border-white/10 bg-midnight flex items-center justify-between gap-3">
+      <span class="text-[11px] text-slate-400">Use <code class="text-champagne">\n1. ...</code> inside <code class="text-champagne">question</code> for multi-statement UPSC questions.</span>
+      <button id="btnApplyJson" type="button" class="btn-champagne px-5 py-2.5 rounded-xl text-obsidian font-extrabold text-xs transition shrink-0">
+        Apply &amp; Preview
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== NON-BLOCKING TOAST STACK ==================== -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== MASTER APPLICATION ENGINE ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+       * 1. AUTHENTIC INDIAN COMPETITIVE EXAM DATASETS (3 CORE + 5 PRESET)
+       * ===================================================================== */
+      const DEMO_3_MCQS = [
+        {
+          category: 'ECONOMY',
+          question: 'Within the Reserve Bank of India’s Liquidity Adjustment Facility (LAF) corridor, which collateral-free instrument was introduced in 2022 as the official floor—positioned 25 basis points below the Policy Repo Rate?',
+          options: [
+            'Marginal Standing Facility (MSF)',
+            'Standing Deposit Facility (SDF)',
+            'Cash Reserve Ratio (CRR)',
+            'Open Market Operation (OMO)'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Introduced under Section 17 of the RBI Act, 1934, the Standing Deposit Facility (SDF) lets banks park overnight surplus liquidity with RBI without requiring government securities as collateral.',
+            'SDF replaced the Fixed Reverse Repo Rate as the floor of the LAF corridor (25 bps below Repo Rate), while the Marginal Standing Facility (MSF) serves as the ceiling (25 bps above Repo Rate).',
+            'Removing the collateral constraint gives the RBI unlimited capacity to absorb excess money supply and anchor short-term call money rates tightly to the MPC’s Repo Rate.'
+          ],
+          examKeyStat: 'Repo − 25 bps',
+          examKeyDetail: 'SDF = Collateral-Free Floor • MSF = Ceiling (+25 bps) • Section 17, RBI Act',
+          memoryAnchor: 'Corridor Ladder: SDF (Floor, no collateral) → Repo (Policy Rate) → MSF (Ceiling).',
+          tags: ['RBI LAF', 'SDF Floor', 'Monetary Policy']
+        },
+        {
+          category: 'SCIENCE & SPACE',
+          question: "Consider the following statements regarding India's ISRO Gaganyaan Human Spaceflight Mission:\n1. It utilises the Human-Rated LVM3 (HLVM3) launch vehicle equipped with an integrated Crew Escape System.\n2. The mission aims to place a 3-member crew in Geostationary Orbit at 36,000 km for three days.\n3. 'Vyommitra' is the female half-humanoid robot developed to validate systems aboard uncrewed test flights.\nWhich of the statements given above are correct?",
+          options: [
+            '1 and 2 only',
+            '2 and 3 only',
+            '1 and 3 only',
+            '1, 2 and 3'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'Statement 1 is correct: HLVM3 upgrades ISRO’s proven LVM3 heavy-lift rocket to human-rating safety standards with a fast-acting Crew Escape System (CES).',
+            'Statement 2 is incorrect: Gaganyaan targets a 400 km circular Low Earth Orbit (LEO) for a 3-day mission—not a 36,000 km Geostationary Orbit.',
+            'Statement 3 is correct: Vyommitra mimics human physiology and panel operations during uncrewed missions to verify Environmental Control & Life Support Systems (ECLSS).'
+          ],
+          examKeyStat: '400 km LEO',
+          examKeyDetail: 'HLVM3 Launcher • 3-Member Crew • 3-Day Mission • Indian Sea Recovery',
+          memoryAnchor: 'Instant UPSC Elimination: Crewed spaceflight always orbits in LEO (~400 km), never 36,000 km GEO.',
+          tags: ['ISRO', 'HLVM3', 'Vyommitra']
+        },
+        {
+          category: 'POLITY',
+          question: 'Under Article 280 of the Constitution of India, the Finance Commission is constituted every five years by the President as a quasi-judicial body. Who chairs the Sixteenth Finance Commission (award period 2026–2031)?',
+          options: [
+            'Dr. Arvind Panagariya',
+            'N.K. Singh',
+            'Dr. Y.V. Reddy',
+            'Dr. Vijay Kelkar'
+          ],
+          correctIndex: 0,
+          explanationPoints: [
+            'Constituted under Article 280(1), the Finance Commission recommends the vertical and horizontal distribution of net tax proceeds between the Union and the States.',
+            'Dr. Arvind Panagariya, former Vice-Chairman of NITI Aayog, chairs the 16th Finance Commission whose recommendations cover the five-year fiscal span from April 1, 2026 to March 31, 2031.',
+            'Its recommendations are advisory in nature (not legally binding on the Centre) and also review financing arrangements for Disaster Management initiatives.'
+          ],
+          examKeyStat: 'Article 280',
+          examKeyDetail: '16th Finance Commission • Chairman + 4 Members • Award Period 2026–31',
+          memoryAnchor: 'Remember 280 = "2-way Tax Split (Union & States)" • 15th = N.K. Singh, 16th = Arvind Panagariya.',
+          tags: ['Article 280', '16th FC', 'Fiscal Federalism']
+        }
+      ];
+
+      const PRESET_5_MCQS = [
+        ...DEMO_3_MCQS,
+        {
+          category: 'ENVIRONMENT',
+          question: 'Which Indian wetland was designated as India’s very first Ramsar Wetland of International Importance (1981) alongside Keoladeo National Park, and was subsequently removed from the Montreux Record?',
+          options: [
+            'Loktak Lake, Manipur',
+            'Chilika Lake, Odisha',
+            'Wular Lake, Jammu & Kashmir',
+            'Vembanad-Kol Wetland, Kerala'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            "Chilika Lake in Odisha is Asia's largest brackish water lagoon and became India's first Ramsar site in October 1981 alongside Keoladeo National Park.",
+            'It forms a critical wintering ground for migratory birds along the Central Asian Flyway and sustains the endangered Irrawaddy Dolphin.',
+            'Following hydrological mouth restoration by the Chilika Development Authority, it was removed from the Montreux Record in 2002.'
+          ],
+          examKeyStat: 'Chilika • 1981',
+          examKeyDetail: 'Removed from Montreux Record (2002) • Irrawaddy Dolphin Habitat',
+          memoryAnchor: 'First Ramsar pair (1981) = "C-K" (Chilika in Odisha + Keoladeo in Rajasthan).',
+          tags: ['Ramsar Site', 'Odisha GK', 'Montreux Record']
+        },
+        {
+          category: 'DEFENCE',
+          question: "India's indigenous 'Mission Divyastra' successfully flight-tested Multiple Independently Targetable Re-entry Vehicle (MIRV) technology aboard which strategic missile system?",
+          options: [
+            'Agni-IV Ballistic Missile',
+            'Prithvi-II Tactical Missile',
+            'Agni-V Ballistic Missile',
+            'BrahMos-NG Cruise Missile'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'Tested from Dr. APJ Abdul Kalam Island (Odisha), Mission Divyastra validated indigenous MIRV payloads on the 5,000+ km range Agni-V.',
+            'MIRV equips a single ballistic missile with multiple independently guided warheads capable of engaging widely separated targets simultaneously.',
+            'This milestone places India in an elite group alongside the US, Russia, China, France, and the UK with operational MIRV deterrence.'
+          ],
+          examKeyStat: '5,000+ km MIRV',
+          examKeyDetail: 'DRDO • Dr. APJ Abdul Kalam Island, Odisha • 3-Stage Solid Propellant',
+          memoryAnchor: 'Divyastra = "Multiple divine arrows from one bow" → MIRV payload on Agni-V.',
+          tags: ['DRDO', 'Agni-V', 'MIRV Tech']
+        }
+      ];
+
+      const AI_PROMPT_TEMPLATE = `Convert the following daily Current Affairs news into a clean JSON array for SwayamPrep — Kinetic Prism 3D MCQ Studio (Obsidian Ambient Edition).
+
+Return ONLY valid JSON (no markdown commentary) matching this exact schema:
+[
+  {
+    "category": "ECONOMY",
+    "question": "Crisp exam-grade question. For multi-statement UPSC questions use \\n1. ... \\n2. ... \\n3. ...",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctIndex": 1,
+    "explanationPoints": [
+      "Point 1: Core factual explanation (16-26 words).",
+      "Point 2: Constitutional, policy, or scientific mechanism (16-26 words).",
+      "Point 3: High-yield exam nuance or recent update (16-26 words)."
+    ],
+    "examKeyStat": "2-4 word bold stat (e.g. Repo − 25 bps)",
+    "examKeyDetail": "1-line static GK hook (Act, Article, Ministry, Year)",
+    "memoryAnchor": "1-sentence mnemonic or elimination trick",
+    "tags": ["Tag 1", "Tag 2", "Tag 3"]
+  }
+]
+
+Supported Category Lighting Accents: ECONOMY, SCIENCE & SPACE, POLITY, ENVIRONMENT, DEFENCE, NATIONAL, INTERNATIONAL.`;
+
+      /* =====================================================================
+       * 2. DETERMINISTIC TIMELINE ARCHITECTURE & STUDIO STATE
+       * ===================================================================== */
+      const PHASE_ARRIVE_SEC = 1.4;
+      const PHASE_REVEAL_SEC = 2.8;
+      const PHASE_TRANSITION_SEC = 1.1;
+      const END_LOCKUP_SEC = 3.0;
+      const FLIP_TURN_SEC = 0.96;
+
+      const state = {
+        mcqs: JSON.parse(JSON.stringify(DEMO_3_MCQS)),
+        timerSec: 5.5,
+        notesSec: 8.0,
+        resolution: 1080,
+        playing: true,
+        globalTime: 0,
+        lastPerf: null,
+        // Audio Mixer State
+        ambientEnabled: true,
+        sfxEnabled: true,
+        musicDb: -22,        // Calibrated -32 dB to -8 dB (default -22 dB Voice-Safe)
+        voiceEqEnabled: true, // -3 dB mid dip @ 1.2 kHz
+        autoSwellEnabled: true, // +2.5 dB swell during silent countdown timer
+        currentChordName: 'Cmaj9',
+        // Export State
+        isExporting: false,
+        cancelExport: false,
+        isExportingWav: false,
+        // 3D Stage & Camera Drag State
+        hasWebGL: false,
+        orbitX: 0,
+        orbitY: 0,
+        isDragging: false,
+        dragX: 0,
+        dragY: 0,
+        // Deduplication caches
+        lastCueKey: '',
+        lastNumeralKey: ''
+      };
+
+      function getMcqDuration() {
+        return PHASE_ARRIVE_SEC + state.timerSec + PHASE_REVEAL_SEC + state.notesSec + PHASE_TRANSITION_SEC;
+      }
+
+      function getTotalDuration() {
+        return Math.max(1, state.mcqs.length) * getMcqDuration() + END_LOCKUP_SEC;
+      }
+
+      function getPhaseBounds() {
+        const t1 = PHASE_ARRIVE_SEC;
+        const t2 = t1 + state.timerSec;
+        const t3 = t2 + PHASE_REVEAL_SEC;
+        const t4 = t3 + state.notesSec;
+        const t5 = t4 + PHASE_TRANSITION_SEC;
+        return { t1, t2, t3, t4, t5 };
+      }
+
+      function getTimelineSlice(globalTime) {
+        const mcqDur = getMcqDuration();
+        const bodyDur = state.mcqs.length * mcqDur;
+        const totalDur = bodyDur + END_LOCKUP_SEC;
+        const clamped = clamp(globalTime, 0, Math.max(0.001, totalDur - 0.0001));
+
+        if (clamped >= bodyDur) {
+          const endT = clamped - bodyDur;
+          return {
+            isEndLockup: true,
+            mcqIndex: state.mcqs.length - 1,
+            mcq: state.mcqs[state.mcqs.length - 1],
+            localTime: endT,
+            mcqDur,
+            phase: 'end',
+            phaseIndex: 5,
+            phaseTime: endT,
+            phaseDur: END_LOCKUP_SEC,
+            phaseProgress: clamp(endT / END_LOCKUP_SEC, 0, 1)
+          };
+        }
+
+        const mcqIndex = Math.min(state.mcqs.length - 1, Math.floor(clamped / mcqDur));
+        const localTime = clamped - mcqIndex * mcqDur;
+        const b = getPhaseBounds();
+
+        let phase = 'arrive', phaseIndex = 0, phaseTime = localTime, phaseDur = PHASE_ARRIVE_SEC;
+        if (localTime < b.t1) {
+          phase = 'arrive'; phaseIndex = 0; phaseTime = localTime; phaseDur = PHASE_ARRIVE_SEC;
+        } else if (localTime < b.t2) {
+          phase = 'timer'; phaseIndex = 1; phaseTime = localTime - b.t1; phaseDur = state.timerSec;
+        } else if (localTime < b.t3) {
+          phase = 'reveal'; phaseIndex = 2; phaseTime = localTime - b.t2; phaseDur = PHASE_REVEAL_SEC;
+        } else if (localTime < b.t4) {
+          phase = 'flip'; phaseIndex = 3; phaseTime = localTime - b.t3; phaseDur = state.notesSec;
+        } else {
+          phase = 'transition'; phaseIndex = 4; phaseTime = localTime - b.t4; phaseDur = PHASE_TRANSITION_SEC;
+        }
+
+        return {
+          isEndLockup: false,
+          mcqIndex,
+          mcq: state.mcqs[mcqIndex],
+          localTime,
+          mcqDur,
+          bounds: b,
+          phase,
+          phaseIndex,
+          phaseTime,
+          phaseDur,
+          phaseProgress: clamp(phaseTime / Math.max(0.001, phaseDur), 0, 1)
+        };
+      }
+
+      /* =====================================================================
+       * 3. MATH, SPRING PHYSICS & HELPER UTILITIES
+       * ===================================================================== */
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, u) => a + (b - a) * u;
+      const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+      const smoothstep = (a, b, v) => {
+        const x = invLerp(a, b, v);
+        return x * x * (3 - 2 * x);
+      };
+      const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+      const easeOutExpo = (x) => {
+        const c = clamp(x, 0, 1);
+        return c === 1 ? 1 : 1 - Math.pow(2, -10 * c);
+      };
+      const easeInOutCubic = (x) => {
+        const c = clamp(x, 0, 1);
+        return c < 0.5 ? 4 * c * c * c : 1 - Math.pow(-2 * c + 2, 3) / 2;
+      };
+      const easeInOutQuart = (x) => {
+        const c = clamp(x, 0, 1);
+        return c < 0.5 ? 8 * c * c * c * c : 1 - Math.pow(-2 * c + 2, 4) / 2;
+      };
+
+      function springOut(x, damping = 6.4, freq = 7.2) {
+        const c = clamp(x, 0, 1);
+        if (c <= 0) return 0;
+        if (c >= 1) return 1;
+        const val = 1 - Math.exp(-damping * c) * Math.cos(freq * c);
+        const end = 1 - Math.exp(-damping) * Math.cos(freq);
+        return val / end;
+      }
+
+      function dbToGain(db) {
+        return Math.pow(10, db / 20);
+      }
+
+      function formatTimecode(sec) {
+        const s = Math.max(0, sec);
+        const m = Math.floor(s / 60);
+        const r = s - m * 60;
+        return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`;
+      }
+
+      function showToast(msg, type = 'info') {
+        const stack = document.getElementById('toastStack');
+        const el = document.createElement('div');
+        const cls = type === 'success'
+          ? 'border-emeraldTeal/50 text-teal-100 bg-[#071819]/95'
+          : type === 'error'
+          ? 'border-red-500/50 text-red-200 bg-[#1C0A10]/95'
+          : 'border-champagne/40 text-amber-100 bg-midnight/95';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl backdrop-blur-xl border ${cls} text-xs font-semibold shadow-2xl transition-all duration-300 translate-y-2 opacity-0`;
+        el.textContent = msg;
+        stack.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 3600);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        ta.remove();
+        return ok;
+      }
+
+      function getCategoryStyle(catStr) {
+        const s = String(catStr || 'CURRENT AFFAIRS').toUpperCase();
+        if (s.includes('ECON') || s.includes('FIN') || s.includes('RBI')) {
+          return { accent: '#E5C17B', rimHex: 0xE5C17B, softHex: 0xF6DFB0 };
+        }
+        if (s.includes('SPACE') || s.includes('SCIEN') || s.includes('TECH') || s.includes('ISRO')) {
+          return { accent: '#38BDF8', rimHex: 0x38BDF8, softHex: 0xE5C17B };
+        }
+        if (s.includes('POLIT') || s.includes('CONST') || s.includes('LAW') || s.includes('GOV')) {
+          return { accent: '#F59E0B', rimHex: 0xF59E0B, softHex: 0xE5C17B };
+        }
+        if (s.includes('ENVIR') || s.includes('ECO') || s.includes('CLIM')) {
+          return { accent: '#2DD4BF', rimHex: 0x2DD4BF, softHex: 0xA7F3D0 };
+        }
+        if (s.includes('DEFEN') || s.includes('MILIT')) {
+          return { accent: '#FB923C', rimHex: 0xFB923C, softHex: 0xE5C17B };
+        }
+        return { accent: '#E5C17B', rimHex: 0xE5C17B, softHex: 0x94A3B8 };
+      }
+
+      /* =====================================================================
+       * 4. SWAYAMPREP VECTOR LOGO (OPEN-BOOK V-WING + S-RIBBON + RISING SUN)
+       * ===================================================================== */
+      function getHeaderLogoSVG() {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 200 200" fill="none">
+          <defs>
+            <linearGradient id="obGold" x1="28" y1="172" x2="172" y2="28" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#B88B3B"/><stop offset="50%" stop-color="#E5C17B"/><stop offset="100%" stop-color="#F6DFB0"/>
+            </linearGradient>
+            <linearGradient id="obRib" x1="60" y1="140" x2="140" y2="55" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#2DD4BF"/><stop offset="55%" stop-color="#E5C17B"/><stop offset="100%" stop-color="#FFFBEB"/>
+            </linearGradient>
+          </defs>
+          <g stroke="url(#obGold)" stroke-width="6" stroke-linecap="round">
+            <line x1="100" y1="16" x2="100" y2="30"/><line x1="70" y1="25" x2="77" y2="36"/><line x1="130" y1="25" x2="123" y2="36"/>
+          </g>
+          <circle cx="100" cy="48" r="13" fill="url(#obGold)"/>
+          <path d="M78 134 C58 124, 62 100, 96 96 C128 92, 134 72, 108 64 C96 60, 86 64, 82 70" stroke="url(#obRib)" stroke-width="15" stroke-linecap="round" fill="none"/>
+          <path d="M26 128 L94 150 L94 172 L26 150 Z" fill="url(#obGold)"/>
+          <path d="M174 128 L106 150 L106 172 L174 150 Z" fill="url(#obGold)"/>
+          <path d="M36 120 L94 140 L94 146 L36 126 Z" fill="#F8FAFC" opacity="0.92"/>
+          <path d="M164 120 L106 140 L106 146 L164 126 Z" fill="#F8FAFC" opacity="0.92"/>
+        </svg>`;
+      }
+
+      function drawSwayamPrepEmblem2D(ctx, cx, cy, size, reveal = 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const s = size / 200;
+        ctx.scale(s, s);
+        ctx.translate(-100, -100);
+
+        const gGold = ctx.createLinearGradient(28, 172, 172, 28);
+        gGold.addColorStop(0, '#B88B3B');
+        gGold.addColorStop(0.5, '#E5C17B');
+        gGold.addColorStop(1, '#F6DFB0');
+
+        const gRibbon = ctx.createLinearGradient(58, 138, 140, 56);
+        gRibbon.addColorStop(0, '#2DD4BF');
+        gRibbon.addColorStop(0.52, '#E5C17B');
+        gRibbon.addColorStop(1, '#FFFBEB');
+
+        const wingP = easeOutCubic(invLerp(0.0, 0.45, reveal));
+        const ribP = easeOutCubic(invLerp(0.22, 0.78, reveal));
+        const sunP = springOut(invLerp(0.50, 1.0, reveal), 5.6, 7.6);
+
+        if (wingP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha *= wingP;
+          const slide = (1 - wingP) * 18;
+          ctx.fillStyle = gGold;
+          ctx.beginPath();
+          ctx.moveTo(26 - slide, 128); ctx.lineTo(94, 150); ctx.lineTo(94, 172); ctx.lineTo(26 - slide, 150); ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(174 + slide, 128); ctx.lineTo(106, 150); ctx.lineTo(106, 172); ctx.lineTo(174 + slide, 150); ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+          ctx.beginPath();
+          ctx.moveTo(36 - slide * 0.6, 120); ctx.lineTo(94, 140); ctx.lineTo(94, 146); ctx.lineTo(36 - slide * 0.6, 126); ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(164 + slide * 0.6, 120); ctx.lineTo(106, 140); ctx.lineTo(106, 146); ctx.lineTo(164 + slide * 0.6, 126); ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#F6DFB0';
+          ctx.beginPath(); ctx.arc(100, 161, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        if (ribP > 0.01) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.shadowColor = 'rgba(229, 193, 123, 0.65)';
+          ctx.shadowBlur = 14 * s;
+          ctx.setLineDash([200 * ribP, 200]);
+          ctx.strokeStyle = gRibbon;
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(78, 134);
+          ctx.bezierCurveTo(58, 124, 62, 100, 96, 96);
+          ctx.bezierCurveTo(128, 92, 134, 72, 108, 64);
+          ctx.quadraticCurveTo(92, 60, 82, 70);
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255, 251, 235, 0.75)';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(78, 134);
+          ctx.bezierCurveTo(58, 124, 62, 100, 96, 96);
+          ctx.bezierCurveTo(128, 92, 134, 72, 108, 64);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        if (sunP > 0.01) {
+          ctx.save();
+          ctx.translate(100, 48);
+          ctx.scale(sunP, sunP);
+          ctx.translate(-100, -48);
+
+          const halo = ctx.createRadialGradient(100, 48, 3, 100, 48, 34);
+          halo.addColorStop(0, 'rgba(246, 223, 176, 0.68)');
+          halo.addColorStop(1, 'rgba(229, 193, 123, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(100, 48, 34, 0, Math.PI * 2); ctx.fill();
+
+          ctx.strokeStyle = gGold;
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          [[100, 16, 100, 29], [70, 25, 77, 36], [130, 25, 123, 36], [52, 46, 62, 52], [148, 46, 138, 52]].forEach(([x1, y1, x2, y2]) => {
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          });
+
+          ctx.shadowColor = 'rgba(246, 223, 176, 0.92)';
+          ctx.shadowBlur = 14 * s;
+          ctx.fillStyle = gGold;
+          ctx.beginPath(); ctx.arc(100, 48, 12.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /* =====================================================================
+       * 5. PROCEDURAL WEBAUDIO ENGINE — "OBSIDIAN AMBIENT & GLASS CHIMES"
+       *    - 3.2s Algorithmic Stereo Warm-Hall Convolution Reverb
+       *    - Layer 1: Deep Warm Sub-Pad (Cmaj9 -> Am9 -> Fmaj7#11 -> G6sus4) + LFO LPF
+       *    - Layer 2: Sparse Electric Rhodes FM/Additive Bell-Tine Chords (~4.2s)
+       *    - Layer 3: Faint Crystalline Glass Chimes (C5, D5, E5, G5, B5)
+       *    - Layer 4: Tactile Micro-SFX (Watch Tick, Reveal Chord, 180° Air Whoosh)
+       *    - Voice-Safe EQ (-3dB @ 1.2kHz), Auto-Swell (+2.5dB), Analyser & Export Bus
+       *    - OfflineAudioContext 30s Seamless 16-bit PCM WAV Exporter
+       * ===================================================================== */
+      const AMBIENT_CHORDS = [
+        {
+          name: 'Cmaj9',
+          pad: [65.41, 130.81, 196.00, 246.94, 293.66, 329.63],   // C2, C3, G3, B3, D4, E4
+          rhodes: [261.63, 329.63, 392.00, 493.88, 587.33]        // C4, E4, G4, B4, D5
+        },
+        {
+          name: 'Am9',
+          pad: [55.00, 110.00, 164.81, 196.00, 246.94, 261.63],   // A1, A2, E3, G3, B3, C4
+          rhodes: [220.00, 261.63, 329.63, 392.00, 493.88]        // A3, C4, E4, G4, B4
+        },
+        {
+          name: 'Fmaj7#11',
+          pad: [43.65, 87.31, 130.81, 164.81, 220.00, 246.94],    // F1, F2, C3, E3, A3, B3
+          rhodes: [174.61, 220.00, 261.63, 329.63, 493.88]        // F3, A3, C4, E4, B4
+        },
+        {
+          name: 'G6sus4',
+          pad: [49.00, 98.00, 130.81, 146.83, 164.81, 220.00],    // G1, G2, C3, D3, E3, A3
+          rhodes: [196.00, 261.63, 293.66, 329.63, 440.00]        // G3, C4, D4, E4, A4
+        }
+      ];
+
+      // High-register pentatonic crystalline glass chime pitches (C5, D5, E5, G5, B5)
+      const GLASS_CHIME_NOTES = [523.25, 587.33, 659.25, 783.99, 987.77];
+
+      /**
+       * Synthesizes a lush 3.2-second warm stereo concert-hall impulse response
+       * with smooth low-pass damping so reverb tails sound warm and velvety (never metallic).
+       */
+      function createWarmHallImpulse(audioCtx, durationSec = 3.2) {
+        const sr = audioCtx.sampleRate;
+        const length = Math.floor(sr * durationSec);
+        const buffer = audioCtx.createBuffer(2, length, sr);
+
+        for (let ch = 0; ch < 2; ch++) {
+          const data = buffer.getChannelData(ch);
+          let lp = 0;
+          let lp2 = 0;
+          // Deterministic seeded PRNG so stereo impulse is lush & reproducible
+          let seed = ch === 0 ? 133791 : 982451;
+          const rand = () => {
+            seed = (seed * 16807) % 2147483647;
+            return (seed - 1) / 2147483646 * 2 - 1;
+          };
+
+          for (let i = 0; i < length; i++) {
+            const t = i / length;
+            // Smooth pre-delay bloom (first 28ms) + warm exponential hall decay
+            const attack = Math.min(1, i / (sr * 0.028));
+            const env = attack * Math.pow(1 - t, 2.75);
+            const white = rand();
+            // Two-pole warm low-pass smoothing (darkens progressively along reverb tail)
+            const coeff = 0.22 - t * 0.14;
+            lp += coeff * (white - lp);
+            lp2 += coeff * (lp - lp2);
+            data[i] = lp2 * env * 1.45;
+          }
+
+          // Add 4 subtle warm early reflections for spatial width
+          const erMs = ch === 0 ? [24, 58, 97, 146] : [31, 67, 112, 163];
+          erMs.forEach((ms, idx) => {
+            const pos = Math.floor((ms / 1000) * sr);
+            if (pos < length) data[pos] += (0.28 / (idx + 1)) * (idx % 2 === 0 ? 1 : -1);
+          });
+        }
+        return buffer;
+      }
+
+      /**
+       * Reusable Voice Synth: Schedules one Deep Warm Sub-Pad chord cycle
+       * (detuned sine + triangle drones with velvety 3.2s crossfade attack & release).
+       */
+      function schedulePadChordVoice(ctx, destNode, chordObj, startTime, durationSec) {
+        const chordGain = ctx.createGain();
+        const atk = Math.min(3.0, durationSec * 0.28);
+        const rel = Math.min(3.4, durationSec * 0.30);
+
+        chordGain.gain.setValueAtTime(0.0001, startTime);
+        chordGain.gain.linearRampToValueAtTime(0.42, startTime + atk);
+        chordGain.gain.setValueAtTime(0.42, startTime + Math.max(atk, durationSec - rel));
+        chordGain.gain.exponentialRampToValueAtTime(0.0001, startTime + durationSec + 1.2);
+        chordGain.connect(destNode);
+
+        chordObj.pad.forEach((freq, idx) => {
+          const isSub = idx === 0;
+          const detunes = isSub ? [0] : [-4.5, 4.5];
+          detunes.forEach((det) => {
+            const osc = ctx.createOscillator();
+            const g = ctx.createGain();
+            osc.type = isSub ? 'sine' : (idx % 2 === 0 ? 'triangle' : 'sine');
+            osc.frequency.setValueAtTime(freq, startTime);
+            osc.detune.setValueAtTime(det, startTime);
+            g.gain.setValueAtTime(isSub ? 0.34 : (0.14 / (1 + idx * 0.16)), startTime);
+            osc.connect(g);
+            g.connect(chordGain);
+            osc.start(startTime);
+            osc.stop(startTime + durationSec + 1.35);
+          });
+        });
+      }
+
+      /**
+       * Reusable Voice Synth: Schedules a sparse velvety Electric Rhodes chord
+       * (warm sine fundamental + gentle FM bell-tine transient + subtle stereo pan).
+       */
+      function scheduleRhodesChordVoice(ctx, dryDest, wetDest, chordObj, startTime, panVal = 0) {
+        const notes = chordObj.rhodes.slice(0, 4);
+        const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        const bus = ctx.createGain();
+        bus.gain.setValueAtTime(0.32, startTime);
+
+        if (panner) {
+          panner.pan.setValueAtTime(clamp(panVal, -0.55, 0.55), startTime);
+          bus.connect(panner);
+          panner.connect(dryDest);
+          panner.connect(wetDest);
+        } else {
+          bus.connect(dryDest);
+          bus.connect(wetDest);
+        }
+
+        notes.forEach((freq, i) => {
+          const t0 = startTime + i * 0.055; // Gentle human arpeggiated roll
+          // Warm fundamental carrier
+          const carrier = ctx.createOscillator();
+          carrier.type = 'sine';
+          carrier.frequency.setValueAtTime(freq, t0);
+
+          // Soft FM tine modulator (bell harmonic decays fast -> pure velvety Rhodes sustain)
+          const mod = ctx.createOscillator();
+          mod.type = 'sine';
+          mod.frequency.setValueAtTime(freq * 4.0, t0);
+          const modGain = ctx.createGain();
+          modGain.gain.setValueAtTime(freq * 0.55, t0);
+          modGain.gain.exponentialRampToValueAtTime(0.5, t0 + 0.38);
+
+          mod.connect(modGain);
+          modGain.connect(carrier.frequency);
+
+          // Subtle 2nd harmonic warmth
+          const harm = ctx.createOscillator();
+          harm.type = 'triangle';
+          harm.frequency.setValueAtTime(freq * 2.0, t0);
+          const harmGain = ctx.createGain();
+          harmGain.gain.setValueAtTime(0.0001, t0);
+          harmGain.gain.linearRampToValueAtTime(0.055, t0 + 0.02);
+          harmGain.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.45);
+
+          const env = ctx.createGain();
+          env.gain.setValueAtTime(0.0001, t0);
+          env.gain.linearRampToValueAtTime(0.24 / Math.sqrt(i + 1), t0 + 0.025);
+          env.gain.exponentialRampToValueAtTime(0.0001, t0 + 3.6);
+
+          carrier.connect(env);
+          harm.connect(harmGain);
+          harmGain.connect(bus);
+          env.connect(bus);
+
+          carrier.start(t0);
+          mod.start(t0);
+          harm.start(t0);
+          carrier.stop(t0 + 3.8);
+          mod.stop(t0 + 0.5);
+          harm.stop(t0 + 1.6);
+        });
+      }
+
+      /**
+       * Reusable Voice Synth: Delicate high-register crystalline glass chime overtone.
+       */
+      function scheduleGlassChimeVoice(ctx, dryDest, wetDest, freq, startTime, amp = 0.14, panVal = 0) {
+        const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+        const out = ctx.createGain();
+        out.gain.setValueAtTime(amp, startTime);
+
+        if (panner) {
+          panner.pan.setValueAtTime(clamp(panVal, -0.7, 0.7), startTime);
+          out.connect(panner);
+          panner.connect(dryDest);
+          panner.connect(wetDest);
+        } else {
+          out.connect(dryDest);
+          out.connect(wetDest);
+        }
+
+        // Pure glass fundamental + crystalline 2.756x glass overtone partial
+        const partials = [
+          { mult: 1.0, g: 0.72, dec: 2.9 },
+          { mult: 2.0, g: 0.22, dec: 1.9 },
+          { mult: 2.756, g: 0.09, dec: 1.15 }
+        ];
+        partials.forEach((p) => {
+          const osc = ctx.createOscillator();
+          const env = ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq * p.mult, startTime);
+          env.gain.setValueAtTime(0.0001, startTime);
+          env.gain.linearRampToValueAtTime(p.g, startTime + 0.014);
+          env.gain.exponentialRampToValueAtTime(0.0001, startTime + p.dec);
+          osc.connect(env);
+          env.connect(out);
+          osc.start(startTime);
+          osc.stop(startTime + p.dec + 0.1);
+        });
+      }
+
+      const audioEngine = {
+        ctx: null,
+        masterComp: null,
+        analyser: null,
+        streamDest: null,
+        // Music Bus nodes
+        musicPreFilter: null,
+        padFilterLfo: null,
+        musicVoiceEq: null,
+        musicFaderGain: null,
+        musicSwellGain: null,
+        musicPlayGate: null,
+        reverbConvolver: null,
+        reverbWetGain: null,
+        // SFX Bus
+        sfxBus: null,
+        sfxReverbSend: null,
+        // Scheduler state
+        schedulerTimer: null,
+        chordIdx: 0,
+        nextPadTime: 0,
+        nextRhodesTime: 0,
+        nextChimeTime: 0,
+        chimeStep: 0,
+        isTimerSwellActive: false,
+
+        ensureInit() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') {
+              this.ctx.resume().then(() => updateAudioUnlockPill()).catch(() => {});
+            } else {
+              updateAudioUnlockPill();
+            }
+            return true;
+          }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            const ctx = new AC();
+            this.ctx = ctx;
+
+            // --- MASTER BUS (DynamicsCompressor -> Analyser -> Destination + Video Export Stream) ---
+            this.masterComp = ctx.createDynamicsCompressor();
+            this.masterComp.threshold.value = -8;
+            this.masterComp.knee.value = 18;
+            this.masterComp.ratio.value = 4;
+            this.masterComp.attack.value = 0.008;
+            this.masterComp.release.value = 0.22;
+
+            this.analyser = ctx.createAnalyser();
+            this.analyser.fftSize = 64;
+            this.analyser.smoothingTimeConstant = 0.82;
+
+            this.masterComp.connect(this.analyser);
+            this.analyser.connect(ctx.destination);
+
+            if (ctx.createMediaStreamDestination) {
+              this.streamDest = ctx.createMediaStreamDestination();
+              this.masterComp.connect(this.streamDest);
+            }
+
+            // --- 3.2s WARM HALL STEREO CONVOLUTION REVERB ---
+            this.reverbConvolver = ctx.createConvolver();
+            this.reverbConvolver.buffer = createWarmHallImpulse(ctx, 3.2);
+
+            this.reverbWetGain = ctx.createGain();
+            this.reverbWetGain.gain.value = 0.62;
+
+            // --- MUSIC BUS (Breathing LPF -> Voice-Safe EQ -> dB Fader -> Auto-Swell -> Play Gate) ---
+            this.musicPreFilter = ctx.createBiquadFilter();
+            this.musicPreFilter.type = 'lowpass';
+            this.musicPreFilter.frequency.value = 780;
+            this.musicPreFilter.Q.value = 0.85;
+
+            // Slow breathing LFO (0.075 Hz -> 13.3s organic breath)
+            this.padFilterLfo = ctx.createOscillator();
+            this.padFilterLfo.type = 'sine';
+            this.padFilterLfo.frequency.value = 0.075;
+            const lfoDepth = ctx.createGain();
+            lfoDepth.gain.value = 340;
+            this.padFilterLfo.connect(lfoDepth);
+            lfoDepth.connect(this.musicPreFilter.frequency);
+            this.padFilterLfo.start();
+
+            // Voice-Safe Mid Dip EQ (-3 dB peaking @ 1200 Hz)
+            this.musicVoiceEq = ctx.createBiquadFilter();
+            this.musicVoiceEq.type = 'peaking';
+            this.musicVoiceEq.frequency.value = 1200;
+            this.musicVoiceEq.Q.value = 0.9;
+            this.musicVoiceEq.gain.value = state.voiceEqEnabled ? -3.0 : 0.0;
+
+            // Calibrated dB Music Level Fader (+9dB internal calibration so -22 dB sits authentically at Voice-Safe level)
+            this.musicFaderGain = ctx.createGain();
+            this.musicFaderGain.gain.value = this.computeMusicGainLinear();
+
+            // Auto-Swell Gain (+2.5 dB during silent timer countdown)
+            this.musicSwellGain = ctx.createGain();
+            this.musicSwellGain.gain.value = 1.0;
+
+            // Smooth Play/Pause & Mute Gate (eliminates clicks!)
+            this.musicPlayGate = ctx.createGain();
+            this.musicPlayGate.gain.value = (state.ambientEnabled && (state.playing || state.isExporting)) ? 1.0 : 0.0001;
+
+            // Connect Music Chain
+            this.musicPreFilter.connect(this.musicVoiceEq);
+            this.reverbConvolver.connect(this.reverbWetGain);
+            this.reverbWetGain.connect(this.musicVoiceEq);
+
+            this.musicVoiceEq.connect(this.musicFaderGain);
+            this.musicFaderGain.connect(this.musicSwellGain);
+            this.musicSwellGain.connect(this.musicPlayGate);
+            this.musicPlayGate.connect(this.masterComp);
+
+            // --- TACTILE MICRO-SFX BUS ---
+            this.sfxBus = ctx.createGain();
+            this.sfxBus.gain.value = 0.42;
+            this.sfxBus.connect(this.masterComp);
+
+            this.sfxReverbSend = ctx.createGain();
+            this.sfxReverbSend.gain.value = 0.24;
+            this.sfxReverbSend.connect(this.reverbConvolver);
+
+            // Prime lookahead scheduler clocks
+            const now = ctx.currentTime + 0.06;
+            this.nextPadTime = now;
+            this.nextRhodesTime = now + 1.1;
+            this.nextChimeTime = now + 2.6;
+
+            this.startAmbientScheduler();
+
+            if (ctx.state === 'suspended') {
+              ctx.resume().then(() => updateAudioUnlockPill()).catch(() => {});
+            } else {
+              updateAudioUnlockPill();
+            }
+            return true;
+          } catch (err) {
+            console.warn('WebAudio init error:', err);
+            return false;
+          }
+        },
+
+        computeMusicGainLinear() {
+          // Calibrated so -22 dB is a refined, clearly audible voice-safe bed and -8 dB is full & warm
+          return dbToGain(state.musicDb + 10.5);
+        },
+
+        updateMixerParams() {
+          if (!this.ctx) return;
+          const now = this.ctx.currentTime;
+          this.musicVoiceEq.gain.setTargetAtTime(state.voiceEqEnabled ? -3.0 : 0.0, now, 0.08);
+          this.musicFaderGain.gain.setTargetAtTime(this.computeMusicGainLinear(), now, 0.08);
+          const gateTarget = (state.ambientEnabled && (state.playing || state.isExporting)) ? 1.0 : 0.0001;
+          this.musicPlayGate.gain.setTargetAtTime(gateTarget, now, 0.22);
+        },
+
+        updateAutoSwell(isSilentTimer) {
+          if (!this.ctx || !this.musicSwellGain) return;
+          const active = state.autoSwellEnabled && isSilentTimer;
+          if (this.isTimerSwellActive === active) return;
+          this.isTimerSwellActive = active;
+          const targetGain = active ? dbToGain(2.5) : 1.0;
+          this.musicSwellGain.gain.setTargetAtTime(targetGain, this.ctx.currentTime, 0.42);
+        },
+
+        startAmbientScheduler() {
+          if (this.schedulerTimer) clearInterval(this.schedulerTimer);
+          this.schedulerTimer = setInterval(() => {
+            if (!this.ctx || this.ctx.state !== 'running') return;
+            const now = this.ctx.currentTime;
+
+            // Keep play gate synced smoothly
+            const shouldPlay = state.ambientEnabled && (state.playing || state.isExporting);
+            this.musicPlayGate.gain.setTargetAtTime(shouldPlay ? 1.0 : 0.0001, now, 0.22);
+            if (!shouldPlay) {
+              // Advance clocks silently so no burst happens on resume
+              if (this.nextPadTime < now) this.nextPadTime = now + 0.1;
+              if (this.nextRhodesTime < now) this.nextRhodesTime = now + 0.8;
+              if (this.nextChimeTime < now) this.nextChimeTime = now + 1.8;
+              return;
+            }
+
+            const lookahead = now + 0.45;
+
+            // Layer 1: Deep Warm Sub-Pad (~12s hypnotic chord cycle)
+            if (this.nextPadTime <= lookahead) {
+              const chord = AMBIENT_CHORDS[this.chordIdx % AMBIENT_CHORDS.length];
+              state.currentChordName = chord.name;
+              const chordEl = document.getElementById('chordReadout');
+              if (chordEl) chordEl.textContent = `${chord.name} • 58 BPM`;
+
+              schedulePadChordVoice(this.ctx, this.musicPreFilter, chord, Math.max(now, this.nextPadTime), 12.2);
+              this.nextPadTime = Math.max(now, this.nextPadTime) + 11.8;
+              this.chordIdx = (this.chordIdx + 1) % AMBIENT_CHORDS.length;
+            }
+
+            // Layer 2: Sparse Electric Rhodes Chords (~4.2s velvety strikes)
+            if (this.nextRhodesTime <= lookahead) {
+              const activeChordIdx = (this.chordIdx - 1 + AMBIENT_CHORDS.length) % AMBIENT_CHORDS.length;
+              const chord = AMBIENT_CHORDS[activeChordIdx];
+              const pan = Math.sin(this.chimeStep * 1.4) * 0.36;
+              scheduleRhodesChordVoice(this.ctx, this.musicVoiceEq, this.reverbConvolver, chord, Math.max(now, this.nextRhodesTime), pan);
+              this.nextRhodesTime = Math.max(now, this.nextRhodesTime) + 4.15;
+            }
+
+            // Layer 3: Faint Crystalline Glass Chimes (sparse high-register pentatonic sparkle)
+            if (this.nextChimeTime <= lookahead) {
+              const note = GLASS_CHIME_NOTES[(this.chimeStep * 2 + 1) % GLASS_CHIME_NOTES.length];
+              const pan = Math.cos(this.chimeStep * 1.9) * 0.55;
+              scheduleGlassChimeVoice(this.ctx, this.musicVoiceEq, this.reverbConvolver, note, Math.max(now, this.nextChimeTime), 0.11, pan);
+              this.chimeStep++;
+              this.nextChimeTime = Math.max(now, this.nextChimeTime) + 3.6 + (this.chimeStep % 3) * 1.1;
+            }
+          }, 180);
+        },
+
+        // --- LAYER 4: TACTILE MICRO-SFX ---
+        playWatchTick(urgent = false) {
+          if (!state.sfxEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(urgent ? 1320 : 960, now);
+          osc.frequency.exponentialRampToValueAtTime(urgent ? 640 : 480, now + 0.028);
+          gain.gain.setValueAtTime(0.0008, now);
+          gain.gain.linearRampToValueAtTime(urgent ? 0.16 : 0.095, now + 0.003);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.044);
+          osc.connect(gain);
+          gain.connect(this.sfxBus);
+          osc.start(now);
+          osc.stop(now + 0.05);
+        },
+
+        playRevealGlassChime() {
+          if (!state.sfxEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          // Warm emerald-gold Cmaj9 crystalline bloom chord
+          const chord = [523.25, 659.25, 783.99, 987.77, 1174.66];
+          chord.forEach((f, idx) => {
+            const t0 = now + idx * 0.036;
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = idx % 2 === 0 ? 'sine' : 'triangle';
+            osc.frequency.setValueAtTime(f, t0);
+            gain.gain.setValueAtTime(0.0008, t0);
+            gain.gain.linearRampToValueAtTime(idx < 3 ? 0.13 : 0.085, t0 + 0.022);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.85);
+            osc.connect(gain);
+            gain.connect(this.sfxBus);
+            gain.connect(this.sfxReverbSend);
+            osc.start(t0);
+            osc.stop(t0 + 0.9);
+          });
+        },
+
+        playPrismAirWhoosh(startHz = 210, peakHz = 780, dur = 0.68) {
+          if (!state.sfxEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * dur);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const data = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            data[i] = (Math.random() * 2 - 1) * Math.sin((i / len) * Math.PI);
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const lpf = this.ctx.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.Q.value = 2.8;
+          lpf.frequency.setValueAtTime(startHz, now);
+          lpf.frequency.exponentialRampToValueAtTime(peakHz, now + dur * 0.45);
+          lpf.frequency.exponentialRampToValueAtTime(startHz * 0.85, now + dur);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.24, now + dur * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(lpf);
+          lpf.connect(gain);
+          gain.connect(this.sfxBus);
+          gain.connect(this.sfxReverbSend);
+          src.start(now);
+          src.stop(now + dur + 0.05);
+        },
+
+        playPhaseBloomChime(noteIndex = 0) {
+          if (!state.sfxEnabled || !this.ctx || this.ctx.state !== 'running') return;
+          const freq = GLASS_CHIME_NOTES[noteIndex % GLASS_CHIME_NOTES.length];
+          scheduleGlassChimeVoice(this.ctx, this.sfxBus, this.sfxReverbSend, freq, this.ctx.currentTime, 0.11, (noteIndex % 2 === 0 ? -0.25 : 0.25));
+        }
+      };
+
+      function updateAudioUnlockPill() {
+        const pill = document.getElementById('btnUnlockAudio');
+        if (!pill) return;
+        const unlocked = audioEngine.ctx && audioEngine.ctx.state === 'running';
+        pill.classList.toggle('hidden', !!unlocked);
+      }
+
+      function processSliceAudioCues(slice) {
+        // Update Auto-Swell continuously based on whether we are in silent thinking Timer phase
+        audioEngine.updateAutoSwell(!slice.isEndLockup && slice.phase === 'timer');
+
+        if (!state.playing && !state.isExporting) return;
+        let key = '';
+        if (slice.isEndLockup) {
+          if (slice.phaseTime < 0.15) {
+            key = 'end_bloom';
+            if (state.lastCueKey !== key) {
+              state.lastCueKey = key;
+              audioEngine.playRevealGlassChime();
+            }
+          }
+          return;
+        }
+        const m = slice.mcqIndex;
+        if (slice.phase === 'arrive' && slice.phaseTime < 0.14) {
+          key = `m${m}_arrive`;
+          if (state.lastCueKey !== key) {
+            state.lastCueKey = key;
+            audioEngine.playPrismAirWhoosh(180, 560, 0.48);
+            audioEngine.playPhaseBloomChime(m);
+          }
+        } else if (slice.phase === 'timer') {
+          const rem = Math.ceil(Math.max(0.01, state.timerSec - slice.phaseTime));
+          key = `m${m}_tick_${rem}`;
+          if (state.lastCueKey !== key && rem >= 1 && rem <= Math.ceil(state.timerSec)) {
+            state.lastCueKey = key;
+            audioEngine.playWatchTick(rem <= 2);
+          }
+        } else if (slice.phase === 'reveal' && slice.phaseTime < 0.15) {
+          key = `m${m}_reveal`;
+          if (state.lastCueKey !== key) {
+            state.lastCueKey = key;
+            audioEngine.playRevealGlassChime();
+          }
+        } else if (slice.phase === 'flip') {
+          if (slice.phaseTime < 0.14) {
+            key = `m${m}_flip180`;
+            if (state.lastCueKey !== key) {
+              state.lastCueKey = key;
+              audioEngine.playPrismAirWhoosh(220, 880, 0.78);
+            }
+          } else if (slice.phaseTime > FLIP_TURN_SEC + 0.12) {
+            const bIdx = getActiveNoteIndex(slice);
+            if (bIdx >= 0) {
+              key = `m${m}_note_${bIdx}`;
+              if (state.lastCueKey !== key) {
+                state.lastCueKey = key;
+                audioEngine.playPhaseBloomChime(bIdx + 1);
+              }
+            }
+          }
+        } else if (slice.phase === 'transition' && slice.phaseTime < 0.14) {
+          key = `m${m}_trans`;
+          if (state.lastCueKey !== key) {
+            state.lastCueKey = key;
+            audioEngine.playPrismAirWhoosh(260, 620, 0.50);
+          }
+        }
+      }
+
+      /* ---------- OFFLINE 30-SECOND SEAMLESS 16-BIT PCM WAV BED EXPORTER ---------- */
+      function encodeAudioBufferToWav16(audioBuffer) {
+        const numCh = audioBuffer.numberOfChannels;
+        const sr = audioBuffer.sampleRate;
+        const numSamples = audioBuffer.length;
+        const bytesPerSample = 2;
+        const blockAlign = numCh * bytesPerSample;
+        const dataSize = numSamples * blockAlign;
+        const arrayBuf = new ArrayBuffer(44 + dataSize);
+        const view = new DataView(arrayBuf);
+
+        const writeStr = (off, str) => {
+          for (let i = 0; i < str.length; i++) view.setUint8(off + i, str.charCodeAt(i));
+        };
+
+        writeStr(0, 'RIFF');
+        view.setUint32(4, 36 + dataSize, true);
+        writeStr(8, 'WAVE');
+        writeStr(12, 'fmt ');
+        view.setUint32(16, 16, true);
+        view.setUint16(20, 1, true); // PCM
+        view.setUint16(22, numCh, true);
+        view.setUint32(24, sr, true);
+        view.setUint32(28, sr * blockAlign, true);
+        view.setUint16(32, blockAlign, true);
+        view.setUint16(34, 16, true); // 16-bit
+        writeStr(36, 'data');
+        view.setUint32(40, dataSize, true);
+
+        const chData = [];
+        for (let c = 0; c < numCh; c++) chData.push(audioBuffer.getChannelData(c));
+
+        let offset = 44;
+        for (let i = 0; i < numSamples; i++) {
+          for (let c = 0; c < numCh; c++) {
+            const sample = clamp(chData[c][i], -1, 1);
+            view.setInt16(offset, sample < 0 ? sample * 0x8000 : sample * 0x7FFF, true);
+            offset += 2;
+          }
+        }
+        return new Blob([arrayBuf], { type: 'audio/wav' });
+      }
+
+      async function export30sWavBed() {
+        if (state.isExportingWav) return;
+        const OfflineAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+        if (!OfflineAC) {
+          showToast('OfflineAudioContext is not supported in this browser.', 'error');
+          return;
+        }
+
+        state.isExportingWav = true;
+        const btn = document.getElementById('btnExportWav');
+        const lbl = document.getElementById('wavBtnLabel');
+        btn.disabled = true;
+        lbl.textContent = 'Rendering 30s WAV...';
+
+        try {
+          const sr = 44100;
+          const durSec = 30.0;
+          const tailExtra = 3.6; // Render tail so we can fold it back into start for a true seamless loop!
+          const offCtx = new OfflineAC(2, Math.floor(sr * (durSec + tailExtra)), sr);
+
+          // Build identical Obsidian Ambient signal graph
+          const comp = offCtx.createDynamicsCompressor();
+          comp.threshold.value = -6;
+          comp.knee.value = 18;
+          comp.ratio.value = 3.5;
+          comp.connect(offCtx.destination);
+
+          const fader = offCtx.createGain();
+          // Export at clean studio mastering headroom (~ -14 LUFS bed; or scaled by user dB choice cleanly)
+          fader.gain.value = dbToGain(clamp(state.musicDb + 13.0, -18, 2));
+          fader.connect(comp);
+
+          const eq = offCtx.createBiquadFilter();
+          eq.type = 'peaking';
+          eq.frequency.value = 1200;
+          eq.Q.value = 0.9;
+          eq.gain.value = state.voiceEqEnabled ? -3.0 : 0.0;
+          eq.connect(fader);
+
+          const conv = offCtx.createConvolver();
+          conv.buffer = createWarmHallImpulse(offCtx, 3.2);
+          const wet = offCtx.createGain();
+          wet.gain.value = 0.64;
+          conv.connect(wet);
+          wet.connect(eq);
+
+          const lpf = offCtx.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.frequency.value = 780;
+          lpf.Q.value = 0.85;
+          lpf.connect(eq);
+
+          // Breathing LFO aligned cleanly to 30s (2 full breath cycles in 30s)
+          const lfo = offCtx.createOscillator();
+          lfo.type = 'sine';
+          lfo.frequency.value = 2 / 30;
+          const lfoG = offCtx.createGain();
+          lfoG.gain.value = 340;
+          lfo.connect(lfoG);
+          lfoG.connect(lpf.frequency);
+          lfo.start(0);
+
+          // Schedule 4 full chords evenly across 30.0s (7.5s per chord = hypnotic ~58 BPM feel)
+          const chordDur = 7.5;
+          for (let i = 0; i < 4; i++) {
+            schedulePadChordVoice(offCtx, lpf, AMBIENT_CHORDS[i], i * chordDur, chordDur + 0.6);
+          }
+
+          // Schedule sparse Electric Rhodes chords every ~4.28s (7 hits across 30s)
+          for (let r = 0; r < 7; r++) {
+            const t = 0.65 + r * 4.25;
+            const cIdx = Math.min(3, Math.floor(t / chordDur));
+            const pan = Math.sin(r * 1.5) * 0.38;
+            scheduleRhodesChordVoice(offCtx, eq, conv, AMBIENT_CHORDS[cIdx], t, pan);
+          }
+
+          // Schedule faint crystalline glass chimes sparsely
+          const chimeTimes = [2.1, 6.4, 11.2, 15.8, 20.5, 25.4, 28.2];
+          chimeTimes.forEach((t, idx) => {
+            const note = GLASS_CHIME_NOTES[(idx * 2 + 1) % GLASS_CHIME_NOTES.length];
+            const pan = Math.cos(idx * 1.8) * 0.55;
+            scheduleGlassChimeVoice(offCtx, eq, conv, note, t, 0.12, pan);
+          });
+
+          const rendered = await offCtx.startRendering();
+
+          // Fold the 3.6s reverb tail back into the opening 3.6s for a genuinely seamless loopable 30.0s WAV!
+          const loopSamples = Math.floor(sr * durSec);
+          const loopBuf = offCtx.createBuffer(2, loopSamples, sr);
+          const tailSamples = rendered.length - loopSamples;
+
+          for (let c = 0; c < 2; c++) {
+            const src = rendered.getChannelData(c);
+            const dst = loopBuf.getChannelData(c);
+            for (let i = 0; i < loopSamples; i++) {
+              dst[i] = src[i];
+            }
+            for (let i = 0; i < Math.min(tailSamples, loopSamples); i++) {
+              dst[i] = clamp(dst[i] + src[loopSamples + i], -0.98, 0.98);
+            }
+          }
+
+          const wavBlob = encodeAudioBufferToWav16(loopBuf);
+          const url = URL.createObjectURL(wavBlob);
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'SwayamPrep_ObsidianAmbient_30s_Bed.wav';
+          document.body.appendChild(a);
+          a.click();
+          a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 6000);
+
+          showToast(`Exported seamless 30s WAV bed (${(wavBlob.size / (1024 * 1024)).toFixed(2)} MB) — ready for DaVinci Resolve!`, 'success');
+        } catch (err) {
+          console.error('WAV export error:', err);
+          showToast(`WAV export failed: ${err.message}`, 'error');
+        } finally {
+          state.isExportingWav = false;
+          btn.disabled = false;
+          lbl.textContent = 'Export 30s WAV Bed';
+        }
+      }
+
+      /* ---------- LIVE MINI AUDIO SPECTRUM / LEVEL METER ---------- */
+      let meterCanvas, meterCtx, meterData;
+      function drawAudioMeter() {
+        if (!meterCtx) return;
+        const W = meterCanvas.width;
+        const H = meterCanvas.height;
+        meterCtx.clearRect(0, 0, W, H);
+
+        const bars = 16;
+        const gap = 2;
+        const bw = (W - gap * (bars - 1)) / bars;
+
+        if (audioEngine.analyser && audioEngine.ctx && audioEngine.ctx.state === 'running') {
+          if (!meterData) meterData = new Uint8Array(audioEngine.analyser.frequencyBinCount);
+          audioEngine.analyser.getByteFrequencyData(meterData);
+          for (let i = 0; i < bars; i++) {
+            const val = meterData[Math.min(meterData.length - 1, i)] / 255;
+            const boosted = Math.min(1, Math.pow(val, 0.72) * 1.45);
+            const bh = Math.max(2, boosted * H);
+            const x = i * (bw + gap);
+            const g = meterCtx.createLinearGradient(0, H, 0, 0);
+            g.addColorStop(0, '#2DD4BF');
+            g.addColorStop(0.65, '#E5C17B');
+            g.addColorStop(1, '#F6DFB0');
+            meterCtx.fillStyle = g;
+            meterCtx.fillRect(x, H - bh, bw, bh);
+          }
+        } else {
+          // Idle quiet baseline bars
+          meterCtx.fillStyle = 'rgba(148, 163, 184, 0.25)';
+          for (let i = 0; i < bars; i++) {
+            meterCtx.fillRect(i * (bw + gap), H - 3, bw, 3);
+          }
+        }
+      }
+
+      /* =====================================================================
+       * 6. LAYER 1: THREE.JS OBSIDIAN STUDIO CYCLORAMA + BEVELED GLASS PRISM
+       * ===================================================================== */
+      let webglCanvas, renderer, scene, camera;
+      let masterCanvas, masterCtx;
+
+      const stage3D = {
+        prismGroup: null,
+        prismGoldRimMat: null,
+        softboxLight: null,
+        rimSweepLight: null,
+        revealLight: null,
+        softboxPanelA: null,
+        softboxPanelB: null,
+        numeralCanvas: null,
+        numeralCtx: null,
+        numeralTex: null,
+        numeralMesh: null,
+        numeralReflectMesh: null,
+        dustPoints: null,
+        dustData: []
+      };
+
+      function createCycloramaFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 1024; c.height = 1024;
+        const ctx = c.getContext('2d');
+
+        const bg = ctx.createRadialGradient(512, 512, 30, 512, 512, 512);
+        bg.addColorStop(0, '#141D35');
+        bg.addColorStop(0.46, '#0B101E');
+        bg.addColorStop(1, '#05070C');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1024, 1024);
+
+        // Subtle reflective obsidian studio grid shimmer
+        ctx.strokeStyle = 'rgba(229, 193, 123, 0.045)';
+        ctx.lineWidth = 1;
+        for (let i = 0; i <= 1024; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 1024); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(1024, i); ctx.stroke();
+        }
+
+        // Architectural champagne-gold center halo ring
+        ctx.strokeStyle = 'rgba(229, 193, 123, 0.22)';
+        ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(512, 512, 238, 0, Math.PI * 2); ctx.stroke();
+
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.08)';
+        ctx.lineWidth = 1.2;
+        ctx.beginPath(); ctx.arc(512, 512, 348, 0, Math.PI * 2); ctx.stroke();
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createSoftboxTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 128;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(256, 64, 12, 256, 64, 240);
+        g.addColorStop(0, 'rgba(246, 223, 176, 0.56)');
+        g.addColorStop(0.45, 'rgba(229, 193, 123, 0.18)');
+        g.addColorStop(1, 'rgba(7, 9, 15, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 512, 128);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createBokehDotTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 28);
+        g.addColorStop(0, 'rgba(255, 255, 255, 0.96)');
+        g.addColorStop(0.38, 'rgba(229, 193, 123, 0.58)');
+        g.addColorStop(1, 'rgba(229, 193, 123, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function updateStandingNumeralTexture(numStr, accentHex) {
+        const key = `${numStr}|${accentHex}`;
+        if (state.lastNumeralKey === key || !stage3D.numeralCtx) return;
+        state.lastNumeralKey = key;
+
+        const ctx = stage3D.numeralCtx;
+        ctx.clearRect(0, 0, 1024, 512);
+        ctx.font = '800 420px "Plus Jakarta Sans", sans-serif';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const fillG = ctx.createLinearGradient(0, 70, 0, 460);
+        fillG.addColorStop(0, 'rgba(248, 250, 252, 0.13)');
+        fillG.addColorStop(0.55, 'rgba(148, 163, 184, 0.055)');
+        fillG.addColorStop(1, 'rgba(7, 9, 15, 0.01)');
+        ctx.fillStyle = fillG;
+        ctx.fillText(numStr, 512, 272);
+
+        const strokeG = ctx.createLinearGradient(200, 60, 824, 460);
+        strokeG.addColorStop(0, accentHex + '72');
+        strokeG.addColorStop(0.5, 'rgba(248, 250, 252, 0.18)');
+        strokeG.addColorStop(1, 'rgba(229, 193, 123, 0.05)');
+        ctx.strokeStyle = strokeG;
+        ctx.lineWidth = 3.5;
+        ctx.strokeText(numStr, 512, 272);
+
+        stage3D.numeralTex.needsUpdate = true;
+      }
+
+      function createBeveledMonolithGeo(width, height, depth, radius) {
+        const shape = new THREE.Shape();
+        const x = -width / 2, y = -height / 2;
+        shape.moveTo(x + radius, y);
+        shape.lineTo(x + width - radius, y);
+        shape.quadraticCurveTo(x + width, y, x + width, y + radius);
+        shape.lineTo(x + width, y + height - radius);
+        shape.quadraticCurveTo(x + width, y + height, x + width - radius, y + height);
+        shape.lineTo(x + radius, y + height);
+        shape.quadraticCurveTo(x, y + height, x, y + height - radius);
+        shape.lineTo(x, y + radius);
+        shape.quadraticCurveTo(x, y, x + radius, y);
+
+        const geo = new THREE.ExtrudeGeometry(shape, {
+          depth,
+          bevelEnabled: true,
+          bevelSegments: 4,
+          steps: 1,
+          bevelSize: 0.095,
+          bevelThickness: 0.095
+        });
+        geo.center();
+        return geo;
+      }
+
+      function initThreeCyclorama() {
+        if (typeof THREE === 'undefined') {
+          state.hasWebGL = false;
+          return;
+        }
+        try {
+          const w = state.resolution === 1080 ? 1920 : 1280;
+          const h = state.resolution === 1080 ? 1080 : 720;
+
+          webglCanvas = document.createElement('canvas');
+          webglCanvas.width = w;
+          webglCanvas.height = h;
+
+          renderer = new THREE.WebGLRenderer({
+            canvas: webglCanvas,
+            antialias: true,
+            preserveDrawingBuffer: true,
+            alpha: false,
+            powerPreference: 'high-performance'
+          });
+          renderer.setSize(w, h, false);
+          renderer.setPixelRatio(1);
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.18;
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color('#07090F');
+          scene.fog = new THREE.FogExp2('#07090F', 0.036);
+
+          camera = new THREE.PerspectiveCamera(36, 16 / 9, 0.1, 100);
+          camera.position.set(0, 0.52, 11.2);
+
+          // Studio Lights
+          scene.add(new THREE.AmbientLight('#1E293B', 0.56));
+          scene.add(new THREE.HemisphereLight('#94A3B8', '#07090F', 0.44));
+
+          stage3D.softboxLight = new THREE.PointLight('#F6DFB0', 3.4, 28);
+          stage3D.softboxLight.position.set(-4.5, 5.4, 5.2);
+          scene.add(stage3D.softboxLight);
+
+          // Category-tinted grazing specular rim light
+          stage3D.rimSweepLight = new THREE.PointLight('#E5C17B', 4.2, 24);
+          stage3D.rimSweepLight.position.set(6.2, 1.4, 2.4);
+          scene.add(stage3D.rimSweepLight);
+
+          // Emerald-Teal Reveal Pulse Light
+          stage3D.revealLight = new THREE.PointLight('#2DD4BF', 0.0, 24);
+          stage3D.revealLight.position.set(0, -0.7, 5.8);
+          scene.add(stage3D.revealLight);
+
+          // Reflective Obsidian Studio Floor
+          const floor = new THREE.Mesh(
+            new THREE.PlaneGeometry(44, 44),
+            new THREE.MeshStandardMaterial({
+              map: createCycloramaFloorTexture(),
+              roughness: 0.24,
+              metalness: 0.78
+            })
+          );
+          floor.rotation.x = -Math.PI / 2;
+          floor.position.set(0, -3.15, -2.0);
+          scene.add(floor);
+
+          // Twin Sweeping Studio Softbox Light Panels
+          const sbTex = createSoftboxTexture();
+          const sbMatA = new THREE.MeshBasicMaterial({ map: sbTex, transparent: true, opacity: 0.54, blending: THREE.AdditiveBlending, depthWrite: false });
+          stage3D.softboxPanelA = new THREE.Mesh(new THREE.PlaneGeometry(16, 3.0), sbMatA);
+          stage3D.softboxPanelA.position.set(-1.5, 4.6, -8.4);
+          scene.add(stage3D.softboxPanelA);
+
+          const sbMatB = new THREE.MeshBasicMaterial({ map: sbTex, color: '#2DD4BF', transparent: true, opacity: 0.20, blending: THREE.AdditiveBlending, depthWrite: false });
+          stage3D.softboxPanelB = new THREE.Mesh(new THREE.PlaneGeometry(11, 2.2), sbMatB);
+          stage3D.softboxPanelB.position.set(4.5, 3.8, -9.8);
+          scene.add(stage3D.softboxPanelB);
+
+          // Giant Standing Background Numeral ("01", "02", "03"...) + Reflective Floor Ghost
+          stage3D.numeralCanvas = document.createElement('canvas');
+          stage3D.numeralCanvas.width = 1024;
+          stage3D.numeralCanvas.height = 512;
+          stage3D.numeralCtx = stage3D.numeralCanvas.getContext('2d');
+          stage3D.numeralTex = new THREE.CanvasTexture(stage3D.numeralCanvas);
+          stage3D.numeralTex.anisotropy = 4;
+
+          stage3D.numeralMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(12.2, 6.1),
+            new THREE.MeshBasicMaterial({ map: stage3D.numeralTex, transparent: true, opacity: 0.92, depthWrite: false })
+          );
+          stage3D.numeralMesh.position.set(-2.9, -0.35, -5.8);
+          scene.add(stage3D.numeralMesh);
+
+          stage3D.numeralReflectMesh = new THREE.Mesh(
+            new THREE.PlaneGeometry(12.2, 6.1),
+            new THREE.MeshBasicMaterial({ map: stage3D.numeralTex, transparent: true, opacity: 0.22, depthWrite: false })
+          );
+          stage3D.numeralReflectMesh.scale.y = -0.65;
+          stage3D.numeralReflectMesh.position.set(-2.9, -5.05, -5.8);
+          scene.add(stage3D.numeralReflectMesh);
+
+          // Monumental Beveled Dark-Glass 3D Monolith Prism + Chamfered Champagne-Gold Rims
+          stage3D.prismGroup = new THREE.Group();
+          stage3D.prismGroup.position.set(0, -0.15, -1.65);
+          scene.add(stage3D.prismGroup);
+
+          const bodyMat = new THREE.MeshStandardMaterial({
+            color: '#0D1322',
+            emissive: '#07090F',
+            emissiveIntensity: 0.48,
+            metalness: 0.88,
+            roughness: 0.14
+          });
+          stage3D.prismGroup.add(new THREE.Mesh(createBeveledMonolithGeo(8.95, 5.15, 0.34, 0.26), bodyMat));
+
+          stage3D.prismGoldRimMat = new THREE.MeshStandardMaterial({
+            color: '#E5C17B',
+            emissive: '#B88B3B',
+            emissiveIntensity: 0.48,
+            metalness: 0.95,
+            roughness: 0.14
+          });
+
+          const barT = 0.048, barD = 0.48;
+          const topBar = new THREE.Mesh(new THREE.BoxGeometry(8.72, barT, barD), stage3D.prismGoldRimMat);
+          topBar.position.y = 2.66;
+          const botBar = topBar.clone(); botBar.position.y = -2.66;
+          const leftBar = new THREE.Mesh(new THREE.BoxGeometry(barT, 4.92, barD), stage3D.prismGoldRimMat);
+          leftBar.position.x = -4.56;
+          const rightBar = leftBar.clone(); rightBar.position.x = 4.56;
+          stage3D.prismGroup.add(topBar, botBar, leftBar, rightBar);
+
+          const haloArc = new THREE.Mesh(
+            new THREE.TorusGeometry(4.85, 0.015, 10, 96),
+            new THREE.MeshBasicMaterial({ color: '#E5C17B', transparent: true, opacity: 0.22 })
+          );
+          haloArc.position.set(0, 0, -0.56);
+          haloArc.rotation.set(0.18, 0.12, 0);
+          stage3D.prismGroup.add(haloArc);
+          stage3D.prismGroup.userData.haloArc = haloArc;
+
+          // Floating Golden Bokeh Micro-Dust
+          const pCount = 210;
+          const pos = new Float32Array(pCount * 3);
+          for (let i = 0; i < pCount; i++) {
+            const x = (Math.random() - 0.5) * 21;
+            const y = (Math.random() - 0.5) * 10;
+            const z = -10 + Math.random() * 14;
+            stage3D.dustData.push({ x, y, z, phase: Math.random() * Math.PI * 2, speed: 0.18 + Math.random() * 0.36 });
+            pos[i * 3] = x; pos[i * 3 + 1] = y; pos[i * 3 + 2] = z;
+          }
+          const dGeo = new THREE.BufferGeometry();
+          dGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
+          stage3D.dustPoints = new THREE.Points(dGeo, new THREE.PointsMaterial({
+            map: createBokehDotTexture(),
+            size: 0.16,
+            transparent: true,
+            opacity: 0.52,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          scene.add(stage3D.dustPoints);
+
+          state.hasWebGL = true;
+        } catch (err) {
+          console.warn('WebGL fallback triggered:', err);
+          state.hasWebGL = false;
+        }
+      }
+
+      function getPrismFlipAngle(slice) {
+        if (slice.isEndLockup) return Math.PI;
+        if (slice.phaseIndex < 3) return 0;
+        if (slice.phase === 'flip') {
+          return easeInOutCubic(invLerp(0.0, FLIP_TURN_SEC, slice.phaseTime)) * Math.PI;
+        }
+        return Math.PI;
+      }
+
+      function updateThreeCyclorama(globalTime, slice) {
+        if (!state.hasWebGL) return;
+
+        const cat = getCategoryStyle(slice.mcq.category);
+        const numStr = String(slice.mcqIndex + 1).padStart(2, '0');
+        updateStandingNumeralTexture(numStr, cat.accent);
+
+        // Sweeping Studio Softbox Panels
+        const sweepX = Math.sin(globalTime * 0.48) * 5.8;
+        stage3D.softboxLight.position.set(sweepX, 5.2, 5.4);
+        stage3D.softboxLight.color.setHex(cat.softHex);
+        stage3D.softboxPanelA.position.x = sweepX * 0.55;
+        stage3D.softboxPanelB.position.x = -sweepX * 0.42 + 2.5;
+
+        // Category-Tinted Rim Light + Dramatic 90-Degree Edge Glint during 180° Flip
+        const flipAngle = getPrismFlipAngle(slice);
+        const flipEdge = Math.sin(flipAngle);
+        stage3D.rimSweepLight.color.setHex(cat.rimHex).lerp(new THREE.Color('#E5C17B'), 0.45);
+        stage3D.rimSweepLight.position.set(
+          Math.cos(globalTime * 0.42) * 6.4,
+          1.2 + flipEdge * 1.5,
+          2.6 + flipEdge * 2.3
+        );
+        stage3D.rimSweepLight.intensity = 4.0 + flipEdge * 5.6;
+        stage3D.prismGoldRimMat.emissiveIntensity = 0.48 + flipEdge * 1.15;
+
+        // Reveal Emerald-Teal Pulse
+        let revGlow = 0;
+        if (!slice.isEndLockup && slice.phase === 'reveal') {
+          revGlow = Math.sin(clamp(slice.phaseProgress * 1.35, 0, 1) * Math.PI) * 3.9;
+        } else if (!slice.isEndLockup && slice.phase === 'flip') {
+          revGlow = lerp(1.0, 0.32, slice.phaseProgress);
+        }
+        stage3D.revealLight.intensity = revGlow;
+
+        // 3D Monolith Prism Pose Synced to Phases
+        const prism = stage3D.prismGroup;
+        if (slice.isEndLockup) {
+          const ep = easeOutCubic(slice.phaseProgress);
+          prism.position.set(0, lerp(-0.15, 0.25, ep), lerp(-1.65, -4.6, ep));
+          prism.rotation.set(0.06, Math.PI + ep * 0.45, 0);
+          prism.scale.setScalar(lerp(1, 0.65, ep));
+        } else {
+          let py = -0.15 + Math.sin(globalTime * 0.82) * 0.06;
+          let pz = -1.65;
+          let rotY = flipAngle;
+          let rotX = Math.cos(globalTime * 0.58) * 0.018;
+          let sc = 1.0;
+
+          if (slice.phase === 'arrive') {
+            const sp = springOut(invLerp(0, 0.9, slice.phaseProgress), 6.2, 7.0);
+            py += (1 - sp) * -1.4;
+            pz = lerp(-3.8, -1.65, sp);
+            rotY = lerp(-0.34, 0, sp);
+            sc = lerp(0.88, 1.0, sp);
+          } else if (slice.phase === 'timer') {
+            rotY = Math.sin(slice.phaseProgress * Math.PI) * 0.036;
+          } else if (slice.phase === 'reveal') {
+            const p = springOut(invLerp(0, 0.45, slice.phaseProgress), 5.8, 7.2);
+            pz = lerp(-1.65, -1.34, p);
+            rotX = -p * 0.034;
+          } else if (slice.phase === 'flip') {
+            pz = -1.34 - Math.sin(flipAngle) * 0.96;
+            rotY = flipAngle;
+            rotX = Math.sin(flipAngle) * 0.06;
+          } else if (slice.phase === 'transition') {
+            const tr = easeInOutQuart(slice.phaseProgress);
+            rotY = Math.PI + tr * 0.85;
+            pz = lerp(-1.34, -4.2, tr);
+            py += tr * 0.65;
+            sc = lerp(1.0, 0.78, tr);
+          }
+          prism.position.set(0, py, pz);
+          prism.rotation.set(rotX, rotY, 0);
+          prism.scale.setScalar(sc);
+        }
+
+        if (prism.userData.haloArc) {
+          prism.userData.haloArc.rotation.z = globalTime * 0.14;
+        }
+
+        // Giant Standing Background Numeral Motion
+        const numRise = (!slice.isEndLockup && slice.phase === 'arrive')
+          ? springOut(invLerp(0, 0.85, slice.phaseProgress), 6.0, 6.4)
+          : (!slice.isEndLockup && slice.phase === 'transition')
+          ? 1 - easeInOutQuart(invLerp(0.15, 0.9, slice.phaseProgress))
+          : slice.isEndLockup ? 0.16 : 1;
+
+        stage3D.numeralMesh.position.y = lerp(-2.4, -0.25, numRise);
+        stage3D.numeralMesh.material.opacity = clamp(numRise, 0, 1) * 0.94;
+        stage3D.numeralReflectMesh.material.opacity = clamp(numRise, 0, 1) * 0.24;
+
+        // Floating Golden Bokeh Dust
+        const dAttr = stage3D.dustPoints.geometry.attributes.position;
+        for (let i = 0; i < stage3D.dustData.length; i++) {
+          const d = stage3D.dustData[i];
+          dAttr.setY(i, d.y + Math.sin(globalTime * d.speed + d.phase) * 0.34);
+        }
+        dAttr.needsUpdate = true;
+
+        // Poised Studio Camera + User Preview Drag Offset
+        const ox = state.isExporting ? 0 : state.orbitX * 3.4;
+        const oy = state.isExporting ? 0 : state.orbitY * 1.8;
+        camera.position.set(
+          Math.sin(globalTime * 0.26) * 0.24 + ox,
+          0.45 + Math.cos(globalTime * 0.22) * 0.08 + oy,
+          slice.phase === 'flip' ? 11.2 + flipEdge * 0.45 : 11.2
+        );
+        camera.lookAt(0, -0.1, -1.6);
+
+        renderer.render(scene, camera);
+      }
+
+      function drawFallbackCyclorama(ctx, W, H) {
+        const g = ctx.createRadialGradient(W * 0.5, H * 0.4, 60, W * 0.5, H * 0.5, W * 0.76);
+        g.addColorStop(0, '#141D35');
+        g.addColorStop(0.55, '#0A0E1B');
+        g.addColorStop(1, '#07090F');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      /* =====================================================================
+       * 7. LAYER 2: 1920x1080 SWISS MOTION DESIGN UI COMPOSITOR
+       * ===================================================================== */
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+
+      function drawObsidianGlassCard(ctx, x, y, w, h, r, opts = {}) {
+        const {
+          fillTop = 'rgba(15, 22, 40, 0.88)',
+          fillBot = 'rgba(7, 9, 15, 0.95)',
+          border = 'rgba(255, 255, 255, 0.14)',
+          topSpecular = 'rgba(229, 193, 123, 0.50)',
+          glowColor = null,
+          glowBlur = 0,
+          sheenProgress = -1,
+          borderWidth = 1.4
+        } = opts;
+
+        ctx.save();
+        if (glowColor && glowBlur > 0) {
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = glowBlur;
+          ctx.shadowOffsetY = 10;
+        } else {
+          ctx.shadowColor = 'rgba(0, 0, 0, 0.68)';
+          ctx.shadowBlur = 38;
+          ctx.shadowOffsetY = 18;
+        }
+
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, fillBot);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.save();
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        ctx.clip();
+
+        const softboxRef = ctx.createLinearGradient(x, y, x, y + Math.min(96, h * 0.45));
+        softboxRef.addColorStop(0, 'rgba(255, 255, 255, 0.065)');
+        softboxRef.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = softboxRef;
+        ctx.fillRect(x, y, w, Math.min(96, h * 0.45));
+
+        if (sheenProgress >= 0 && sheenProgress <= 1) {
+          const sx = lerp(x - w * 0.4, x + w * 1.35, sheenProgress);
+          const sweep = ctx.createLinearGradient(sx - 150, y, sx + 150, y + h * 0.55);
+          sweep.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          sweep.addColorStop(0.5, 'rgba(246, 223, 176, 0.24)');
+          sweep.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = sweep;
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.restore();
+
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = borderWidth;
+        ctx.stroke();
+
+        const rim = ctx.createLinearGradient(x + r, y, x + w - r, y);
+        rim.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        rim.addColorStop(0.22, topSpecular);
+        rim.addColorStop(0.78, topSpecular);
+        rim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + r + 8, y + 0.8);
+        ctx.lineTo(x + w - r - 8, y + 0.8);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      /**
+       * Luxury Watch-Bezel Perimeter Countdown Tracer around exact rounded-rect Question Card.
+       */
+      function drawWatchBezelPerimeter(ctx, x, y, w, h, r, remFrac, urgent, pulse) {
+        if (remFrac <= 0.002) return;
+        const rad = Math.min(r, w / 2, h / 2);
+        const arcLen = (Math.PI / 2) * rad;
+        const topHalf = w / 2 - rad;
+        const rightLen = h - 2 * rad;
+        const botLen = w - 2 * rad;
+        const leftLen = h - 2 * rad;
+
+        const segs = [
+          { type: 'line', len: topHalf, x1: x + w / 2, y1: y, x2: x + w - rad, y2: y },
+          { type: 'arc', len: arcLen, cx: x + w - rad, cy: y + rad, a1: -Math.PI / 2, a2: 0 },
+          { type: 'line', len: rightLen, x1: x + w, y1: y + rad, x2: x + w, y2: y + h - rad },
+          { type: 'arc', len: arcLen, cx: x + w - rad, cy: y + h - rad, a1: 0, a2: Math.PI / 2 },
+          { type: 'line', len: botLen, x1: x + w - rad, y1: y + h, x2: x + rad, y2: y + h },
+          { type: 'arc', len: arcLen, cx: x + rad, cy: y + h - rad, a1: Math.PI / 2, a2: Math.PI },
+          { type: 'line', len: leftLen, x1: x, y1: y + h - rad, x2: x, y2: y + rad },
+          { type: 'arc', len: arcLen, cx: x + rad, cy: y + rad, a1: Math.PI, a2: 1.5 * Math.PI },
+          { type: 'line', len: topHalf, x1: x + rad, y1: y, x2: x + w / 2, y2: y }
+        ];
+
+        const totalP = segs.reduce((acc, s) => acc + s.len, 0);
+        let drawDist = clamp(remFrac, 0, 1) * totalP;
+        let headX = x + w / 2, headY = y;
+
+        ctx.save();
+        ctx.beginPath();
+        ctx.moveTo(x + w / 2, y);
+
+        for (const seg of segs) {
+          if (drawDist <= 0) break;
+          const take = Math.min(drawDist, seg.len);
+          const frac = take / Math.max(0.0001, seg.len);
+          if (seg.type === 'line') {
+            headX = lerp(seg.x1, seg.x2, frac);
+            headY = lerp(seg.y1, seg.y2, frac);
+            ctx.lineTo(headX, headY);
+          } else {
+            const ang = lerp(seg.a1, seg.a2, frac);
+            ctx.arc(seg.cx, seg.cy, rad, seg.a1, ang, false);
+            headX = seg.cx + Math.cos(ang) * rad;
+            headY = seg.cy + Math.sin(ang) * rad;
+          }
+          drawDist -= take;
+        }
+
+        const bezelG = ctx.createLinearGradient(x, y, x + w, y + h);
+        bezelG.addColorStop(0, urgent ? '#FB7185' : '#F6DFB0');
+        bezelG.addColorStop(0.5, '#E5C17B');
+        bezelG.addColorStop(1, urgent ? '#F59E0B' : '#FEF3C7');
+
+        ctx.strokeStyle = bezelG;
+        ctx.lineWidth = 3.2 + pulse * 1.2;
+        ctx.lineCap = 'round';
+        ctx.shadowColor = urgent ? 'rgba(245, 158, 11, 0.95)' : 'rgba(229, 193, 123, 0.85)';
+        ctx.shadowBlur = 14 + pulse * 10;
+        ctx.stroke();
+
+        // Glowing spark tip
+        ctx.fillStyle = '#FFFFFF';
+        ctx.shadowColor = '#F6DFB0';
+        ctx.shadowBlur = 16;
+        ctx.beginPath();
+        ctx.arc(headX, headY, 4.8 + pulse * 1.8, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Subtle 12 o'clock golden marker
+        ctx.shadowBlur = 0;
+        ctx.fillStyle = 'rgba(246, 223, 176, 0.88)';
+        ctx.fillRect(x + w / 2 - 1.5, y - 6, 3, 12);
+        ctx.restore();
+      }
+
+      /* ---------- AUTO-LAYOUT TYPOGRAPHY HELPERS ---------- */
+      function wrapParagraph(ctx, text, maxW) {
+        const words = String(text || '').trim().split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          if (!w) continue;
+          const next = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(next).width <= maxW || !cur) cur = next;
+          else { lines.push(cur); cur = w; }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+
+      function layoutQuestion(ctx, text, maxW, fontSize) {
+        const paras = String(text || '').split(/\r?\n/).map((s) => s.trim()).filter(Boolean);
+        const isMulti = paras.length > 1;
+        const lineStep = fontSize * (isMulti ? 1.38 : 1.44);
+        const items = [];
+        let y = 0;
+
+        paras.forEach((p, idx) => {
+          const m = p.match(/^(\d+[\.\)]\s+)(.+)$/);
+          if (m) {
+            const prefix = m[1];
+            const body = m[2];
+            ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const pw = ctx.measureText(prefix).width + 6;
+            ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const lines = wrapParagraph(ctx, body, maxW - pw - 20);
+            if (idx > 0) y += fontSize * 0.22;
+            lines.forEach((ln, li) => {
+              items.push({ text: ln, prefix: li === 0 ? prefix : '', indent: 20, textIndent: 20 + pw, y, weight: 600, isStmt: true });
+              y += lineStep;
+            });
+          } else {
+            const isClosing = isMulti && idx === paras.length - 1;
+            ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const lines = wrapParagraph(ctx, p, maxW);
+            if (idx > 0) y += fontSize * 0.34;
+            lines.forEach((ln) => {
+              items.push({ text: ln, prefix: '', indent: 0, textIndent: 0, y, weight: 700, isStmt: false, isClosing });
+              y += lineStep;
+            });
+          }
+        });
+        return { items, totalHeight: y, lineStep, isMulti };
+      }
+
+      function fitQuestion(ctx, text, maxW, maxH) {
+        for (let fs = 36; fs >= 20; fs--) {
+          const lay = layoutQuestion(ctx, text, maxW, fs);
+          if (lay.totalHeight <= maxH) return { ...lay, fontSize: fs };
+        }
+        return { ...layoutQuestion(ctx, text, maxW, 19), fontSize: 19 };
+      }
+
+      function fitWrappedText(ctx, text, maxW, maxH, maxF, minF, weight = 600, lineMult = 1.38) {
+        for (let fs = maxF; fs >= minF; fs--) {
+          ctx.font = `${weight} ${fs}px "Plus Jakarta Sans", sans-serif`;
+          const lines = wrapParagraph(ctx, text, maxW);
+          const h = lines.length * fs * lineMult;
+          if (h <= maxH) return { lines, fontSize: fs, lineHeight: fs * lineMult, totalHeight: h };
+        }
+        ctx.font = `${weight} ${minF}px "Plus Jakarta Sans", sans-serif`;
+        const lines = wrapParagraph(ctx, text, maxW);
+        return { lines, fontSize: minF, lineHeight: minF * lineMult, totalHeight: lines.length * minF * lineMult };
+      }
+
+      function getActiveNoteIndex(slice) {
+        if (slice.isEndLockup || slice.phase !== 'flip') return -1;
+        const pts = (slice.mcq.explanationPoints || []).slice(0, 3);
+        if (!pts.length) return -1;
+        const start = FLIP_TURN_SEC + 0.14;
+        if (slice.phaseTime < start) return 0;
+        const usable = Math.max(0.8, state.notesSec - start - 0.3);
+        const frac = clamp((slice.phaseTime - start) / usable, 0, 0.999);
+        return Math.min(pts.length - 1, Math.floor(frac * pts.length));
+      }
+
+      /* ---------- 30 GOLD/EMERALD MICRO-PARTICLES ON ANSWER REVEAL ---------- */
+      function drawRevealParticles(ctx, cx, cy, cardW, cardH, prog) {
+        if (prog <= 0.01 || prog >= 0.94) return;
+        const count = 30;
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const ang = i * 2.39996 + (i % 4) * 0.16;
+          const dist = 115 + ((i * 73) % 190);
+          const life = easeOutExpo(invLerp(0, 0.82, prog));
+          const fade = (1 - smoothstep(0.40, 0.92, prog)) * 0.94;
+
+          const px = cx + Math.cos(ang) * (cardW * 0.34 + dist * life);
+          const py = cy + Math.sin(ang) * (cardH * 0.32 + dist * life) - life * 20;
+          const sz = (3.1 + (i % 3) * 1.4) * (1 - life * 0.45);
+
+          ctx.globalAlpha = fade;
+          ctx.fillStyle = i % 2 === 0 ? '#E5C17B' : '#2DD4BF';
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 11;
+
+          if (i % 3 === 0) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(ang + life * 2.1);
+            ctx.fillRect(-sz * 1.2, -sz * 0.36, sz * 2.4, sz * 0.72);
+            ctx.restore();
+          } else {
+            ctx.beginPath(); ctx.arc(px, py, sz, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      /* ---------- TOP SWISS BROADCAST HUD ---------- */
+      function drawTopHUD(ctx, slice) {
+        const W = 1920;
+        const count = state.mcqs.length;
+        const cat = getCategoryStyle(slice.mcq.category);
+        const hudY = 62;
+
+        // Top-Left: Category + Question Counter Pill ("ECONOMY • Q01 / 03")
+        const qStr = `Q${String(slice.mcqIndex + 1).padStart(2, '0')} / ${String(count).padStart(2, '0')}`;
+        const pillText = slice.isEndLockup
+          ? `SESSION COMPLETE  •  ${String(count).padStart(2, '0')} MCQs`
+          : `${String(slice.mcq.category || 'GENERAL').toUpperCase()}  •  ${qStr}`;
+
+        ctx.font = '700 14.5px "JetBrains Mono", monospace';
+        const pillW = ctx.measureText(pillText).width + 54;
+        const pillH = 42;
+        const px = 64, py = hudY - pillH / 2;
+
+        drawObsidianGlassCard(ctx, px, py, pillW, pillH, 21, {
+          fillTop: 'rgba(13, 19, 34, 0.90)',
+          fillBot: 'rgba(7, 9, 15, 0.95)',
+          border: (slice.isEndLockup ? '#2DD4BF' : cat.accent) + '66',
+          topSpecular: 'rgba(255, 255, 255, 0.26)',
+          borderWidth: 1.4
+        });
+
+        ctx.save();
+        ctx.fillStyle = slice.isEndLockup ? '#2DD4BF' : cat.accent;
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 9;
+        ctx.beginPath(); ctx.arc(px + 22, hudY, 4.8, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#F8FAFC';
+        ctx.fillText(pillText, px + 36, hudY + 0.5);
+
+        // Top-Center: Sleek Horizontal Segment Progress Bar
+        const centerX = W / 2;
+        const gap = count > 12 ? 7 : 12;
+        const segW = count > 12 ? 22 : 46;
+        const activeW = count > 12 ? 48 : 84;
+        const totalW = segW * (count - 1) + (slice.isEndLockup ? segW : activeW) + gap * (count - 1);
+        let cx = centerX - totalW / 2;
+
+        for (let i = 0; i < count; i++) {
+          const isPast = slice.isEndLockup || i < slice.mcqIndex;
+          const isAct = !slice.isEndLockup && i === slice.mcqIndex;
+          const nw = isAct ? activeW : segW;
+          const nh = 8;
+          drawRoundedRectPath(ctx, cx, hudY - nh / 2, nw, nh, 4);
+          if (isAct) {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.14)';
+            ctx.fill();
+            const frac = clamp(slice.localTime / slice.mcqDur, 0, 1);
+            ctx.save();
+            drawRoundedRectPath(ctx, cx, hudY - nh / 2, nw, nh, 4);
+            ctx.clip();
+            ctx.fillStyle = '#E5C17B';
+            ctx.fillRect(cx, hudY - nh / 2, nw * frac, nh);
+            ctx.restore();
+            ctx.strokeStyle = 'rgba(229, 193, 123, 0.65)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          } else if (isPast) {
+            ctx.fillStyle = '#2DD4BF';
+            ctx.fill();
+          } else {
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.24)';
+            ctx.fill();
+          }
+          cx += nw + gap;
+        }
+
+        // Top-Right: SwayamPrep Vector Logo Watermark
+        const rx = W - 64;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#F8FAFC';
+        ctx.font = '800 23px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('SWAYAMPREP', rx, hudY - 7);
+
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '700 10.5px "JetBrains Mono", monospace';
+        ctx.fillText('DAILY CURRENT AFFAIRS', rx, hudY + 13);
+
+        const embX = rx - 186;
+        drawRoundedRectPath(ctx, embX - 22, hudY - 22, 44, 44, 12);
+        ctx.fillStyle = 'rgba(13, 19, 34, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(229, 193, 123, 0.44)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        drawSwayamPrepEmblem2D(ctx, embX, hudY, 35, 1);
+      }
+
+      /* ---------- FRONT FACE (QUESTION + WATCH BEZEL + 2x2 OPTIONS + 3D FOLD REVEAL) ---------- */
+      function drawFrontFace(ctx, slice, flipAngle, globalExitAlpha) {
+        const mcq = slice.mcq;
+        const cat = getCategoryStyle(mcq.category);
+        const options = (mcq.options || ['Option A', 'Option B', 'Option C', 'Option D']).slice(0, 4);
+        const correctIdx = clamp(Number(mcq.correctIndex) || 0, 0, 3);
+        const letters = ['A', 'B', 'C', 'D'];
+
+        const arriveP = slice.phase === 'arrive' ? slice.phaseProgress : 1;
+        const timerActive = slice.phase === 'timer';
+        const timerP = slice.phase === 'arrive' ? 0 : slice.phase === 'timer' ? slice.phaseProgress : 1;
+        const revealP = slice.phaseIndex < 2 ? 0 : slice.phase === 'reveal' ? slice.phaseProgress : 1;
+
+        const stageX = 160;
+        const stageW = 1600;
+
+        // Synchronized horizontal foreshortening during 0° -> 90° prism turn
+        const flipScaleX = Math.max(0.001, Math.cos(flipAngle));
+        const flipShade = 1 - Math.sin(flipAngle) * 0.44;
+
+        ctx.save();
+        ctx.globalAlpha = globalExitAlpha;
+        ctx.translate(960, 540);
+        ctx.scale(flipScaleX, 1 + Math.sin(flipAngle) * 0.025);
+        ctx.translate(-960, -540);
+
+        // A. QUESTION CARD + LUXURY WATCH-BEZEL PERIMETER COUNTDOWN
+        const qFit = fitQuestion(ctx, mcq.question, stageW - 150, 350);
+        const qH = clamp(qFit.totalHeight + 114, 255, 438);
+        const qYBase = 150;
+        const qArriveSp = springOut(invLerp(0, 0.85, arriveP), 6.4, 7.0);
+        const qY = qYBase + (1 - qArriveSp) * 62;
+        const qAlpha = clamp(arriveP * 3.0, 0, 1);
+
+        if (qAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = globalExitAlpha * qAlpha * flipShade;
+          const qcx = stageX + stageW / 2, qcy = qY + qH / 2;
+          const qSc = lerp(0.955, 1.0, qArriveSp);
+          ctx.translate(qcx, qcy);
+          ctx.scale(qSc, qSc);
+          ctx.translate(-qcx, -qcy);
+
+          drawObsidianGlassCard(ctx, stageX, qY, stageW, qH, 26, {
+            fillTop: 'rgba(13, 19, 34, 0.89)',
+            fillBot: 'rgba(7, 9, 15, 0.96)',
+            border: 'rgba(255, 255, 255, 0.14)',
+            topSpecular: 'rgba(229, 193, 123, 0.56)',
+            sheenProgress: slice.phase === 'arrive' ? invLerp(0.12, 0.78, arriveP) : -1,
+            borderWidth: 1.5
+          });
+
+          ctx.font = '700 13px "JetBrains Mono", monospace';
+          ctx.fillStyle = cat.accent;
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.fillText(`QUESTION ${String(slice.mcqIndex + 1).padStart(2, '0')}  —  ${String(mcq.category || 'GENERAL').toUpperCase()}`, stageX + 54, qY + 28);
+
+          // Watch-Bezel Perimeter Countdown + Subtle Corner Countdown Number
+          if (timerActive || (slice.phase === 'reveal' && revealP < 0.22)) {
+            const remFrac = clamp(1 - timerP, 0, 1);
+            const remSec = Math.max(0, state.timerSec * remFrac);
+            const urgent = remSec <= 1.5 && timerActive;
+            const pulse = urgent ? 0.5 + 0.5 * Math.sin(slice.phaseTime * 18) : 0;
+            const tAlpha = timerActive ? 1 : (1 - smoothstep(0, 0.22, revealP));
+
+            ctx.save();
+            ctx.globalAlpha *= tAlpha;
+
+            drawWatchBezelPerimeter(ctx, stageX, qY, stageW, qH, 26, remFrac, urgent, pulse);
+
+            const pillW = 92, pillH = 32;
+            const cpx = stageX + stageW - pillW - 44, cpy = qY + 22;
+            drawRoundedRectPath(ctx, cpx, cpy, pillW, pillH, 16);
+            ctx.fillStyle = urgent ? 'rgba(245, 158, 11, 0.22)' : 'rgba(229, 193, 123, 0.12)';
+            ctx.fill();
+            ctx.strokeStyle = urgent ? '#F59E0B' : 'rgba(229, 193, 123, 0.45)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.font = '700 15px "JetBrains Mono", monospace';
+            ctx.fillStyle = urgent ? '#FEF3C7' : '#F6DFB0';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`00:0${Math.ceil(remSec)}`, cpx + pillW / 2, cpy + pillH / 2 + 0.5);
+            ctx.restore();
+          }
+
+          // Line-by-line masked reveal typography
+          const textStartY = qY + 62 + Math.max(0, (qH - 114 - qFit.totalHeight) / 2);
+          qFit.items.forEach((it, li) => {
+            const lr = easeOutCubic(invLerp(0.14 + li * 0.075, 0.48 + li * 0.075, arriveP));
+            if (lr <= 0.005) return;
+            const dy = textStartY + it.y;
+            ctx.save();
+            ctx.beginPath();
+            ctx.rect(stageX + 48, dy - 6, stageW - 110, qFit.lineStep + 10);
+            ctx.clip();
+
+            const sy = (1 - lr) * 26;
+            ctx.globalAlpha = globalExitAlpha * qAlpha * flipShade * lr;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+
+            if (it.prefix) {
+              ctx.font = `800 ${qFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+              ctx.fillStyle = '#E5C17B';
+              ctx.fillText(it.prefix, stageX + 54 + it.indent, dy + sy);
+            }
+            ctx.font = `${it.weight} ${qFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = it.isClosing ? '#F6DFB0' : it.isStmt ? '#E2E8F0' : '#F8FAFC';
+            ctx.fillText(it.text, stageX + 54 + it.textIndent, dy + sy);
+            ctx.restore();
+          });
+
+          ctx.restore();
+        }
+
+        // B. 2x2 CHAMFERED DARK-GLASS OPTIONS + 3D PERSPECTIVE FOLD-AWAY REVEAL
+        const gridTop = qYBase + qH + 34;
+        const gridBot = 994;
+        const gapX = 28, gapY = 24;
+        const optW = (stageW - gapX) / 2;
+        const optH = clamp((gridBot - gridTop - gapY) / 2, 148, 190);
+
+        const heroW = 1240, heroH = 160;
+        const heroX = 960 - heroW / 2;
+        const heroY = gridTop + (gridBot - gridTop) / 2 - heroH / 2 - 12;
+
+        const order = [0, 1, 2, 3].sort((a, b) => (a === correctIdx ? 1 : b === correctIdx ? -1 : a - b));
+
+        order.forEach((idx) => {
+          const isCorrect = idx === correctIdx;
+          const col = idx % 2, row = Math.floor(idx / 2);
+
+          const delay = idx * 0.085;
+          let cT = 0;
+          if (slice.phase === 'arrive') {
+            cT = invLerp(PHASE_ARRIVE_SEC - 0.16 + delay, PHASE_ARRIVE_SEC + 0.34 + delay, slice.localTime);
+          } else {
+            cT = invLerp(delay - 0.12, delay + 0.42, slice.phaseTime + (slice.phaseIndex > 1 ? 2 : 0));
+          }
+          const enterSp = springOut(cT, 6.2, 7.6);
+          if (enterSp <= 0.005) return;
+
+          const bx = stageX + col * (optW + gapX);
+          const by = gridTop + row * (optH + gapY);
+
+          if (!isCorrect) {
+            // Wrong Options: Hinge & fold backward in 3D perspective + dimming
+            const foldU = revealP > 0 ? easeInOutCubic(invLerp(0.0, 0.45, revealP)) : 0;
+            const foldScaleY = Math.max(0.001, Math.cos(foldU * Math.PI * 0.49));
+            const foldScaleX = lerp(1.0, 0.90, foldU);
+            const alpha = clamp(cT * 2.5, 0, 1) * (1 - smoothstep(0.28, 0.82, foldU)) * globalExitAlpha * flipShade;
+            if (alpha <= 0.005) return;
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const yPos = by + (1 - enterSp) * 44 - foldU * 18;
+            const pivX = bx + optW / 2, pivY = yPos;
+            ctx.translate(pivX, pivY);
+            ctx.scale(foldScaleX * lerp(0.95, 1.0, enterSp), foldScaleY * lerp(0.95, 1.0, enterSp));
+            ctx.translate(-pivX, -pivY);
+
+            drawObsidianGlassCard(ctx, bx, yPos, optW, optH, 20, {
+              fillTop: 'rgba(13, 19, 34, 0.84)',
+              fillBot: 'rgba(7, 9, 15, 0.94)',
+              border: 'rgba(255, 255, 255, 0.12)',
+              topSpecular: 'rgba(255, 255, 255, 0.24)',
+              borderWidth: 1.3
+            });
+
+            const bSize = 52;
+            const lbx = bx + 26, lby = yPos + optH / 2 - bSize / 2;
+            drawRoundedRectPath(ctx, lbx, lby, bSize, bSize, 13);
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.26)';
+            ctx.lineWidth = 1.2;
+            ctx.stroke();
+
+            ctx.fillStyle = '#E5C17B';
+            ctx.font = '800 22px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letters[idx], lbx + bSize / 2, lby + bSize / 2 + 1);
+
+            const textX = lbx + bSize + 22;
+            const fitO = fitWrappedText(ctx, options[idx], optW - (textX - bx) - 28, optH - 28, 25, 17, 600, 1.32);
+            ctx.font = `600 ${fitO.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = '#F1F5F9';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const y0 = yPos + optH / 2 - fitO.totalHeight / 2 + fitO.lineHeight / 2;
+            fitO.lines.forEach((ln, li) => ctx.fillText(ln, textX, y0 + li * fitO.lineHeight));
+            ctx.restore();
+          } else {
+            // Winning Option: Glides to Center-Stage with Liquid-Gold Border Sheen & Emerald-Teal Verified Badge
+            const snapU = revealP > 0 ? springOut(invLerp(0.05, 0.52, revealP), 6.0, 6.6) : 0;
+            const x = lerp(bx, heroX, snapU);
+            const y = lerp(by + (1 - enterSp) * 44, heroY, snapU);
+            const w = lerp(optW, heroW, snapU);
+            const h = lerp(optH, heroH, snapU);
+            const alpha = clamp(cT * 2.5, 0, 1) * globalExitAlpha * flipShade;
+
+            const isLit = revealP > 0.01;
+            const litU = easeOutCubic(invLerp(0.0, 0.30, revealP));
+
+            ctx.save();
+            ctx.globalAlpha = alpha;
+            const cx = x + w / 2, cy = y + h / 2;
+            const sc = lerp(0.95, 1.0, enterSp) * lerp(1.0, 1.024, Math.sin(clamp(revealP * 1.5, 0, 1) * Math.PI));
+            ctx.translate(cx, cy);
+            ctx.scale(sc, sc);
+            ctx.translate(-cx, -cy);
+
+            drawObsidianGlassCard(ctx, x, y, w, h, 22, {
+              fillTop: isLit
+                ? `rgba(${Math.round(lerp(13, 12, litU))}, ${Math.round(lerp(19, 44, litU))}, ${Math.round(lerp(34, 46, litU))}, 0.93)`
+                : 'rgba(13, 19, 34, 0.85)',
+              fillBot: isLit
+                ? `rgba(${Math.round(lerp(7, 7, litU))}, ${Math.round(lerp(9, 24, litU))}, ${Math.round(lerp(15, 28, litU))}, 0.96)`
+                : 'rgba(7, 9, 15, 0.94)',
+              border: isLit ? 'rgba(229, 193, 123, 0.95)' : 'rgba(255, 255, 255, 0.14)',
+              topSpecular: isLit ? 'rgba(246, 223, 176, 0.95)' : 'rgba(255, 255, 255, 0.25)',
+              glowColor: isLit ? 'rgba(45, 212, 191, 0.28)' : null,
+              glowBlur: isLit ? 42 : 0,
+              sheenProgress: isLit ? invLerp(0.06, 0.72, revealP) : -1,
+              borderWidth: isLit ? 2.4 : 1.3
+            });
+
+            // Liquid-Gold to Emerald-Teal Specular Perimeter Sheen
+            if (isLit) {
+              const rimGrad = ctx.createLinearGradient(x, y, x + w, y + h);
+              rimGrad.addColorStop(0, '#F6DFB0');
+              rimGrad.addColorStop(0.48, '#E5C17B');
+              rimGrad.addColorStop(1, '#2DD4BF');
+              drawRoundedRectPath(ctx, x, y, w, h, 22);
+              ctx.strokeStyle = rimGrad;
+              ctx.lineWidth = 2.6;
+              ctx.stroke();
+            }
+
+            const bSize = lerp(52, 60, snapU);
+            const lbx = x + lerp(26, 32, snapU);
+            const lby = y + h / 2 - bSize / 2;
+            drawRoundedRectPath(ctx, lbx, lby, bSize, bSize, 15);
+            if (isLit) {
+              const lg = ctx.createLinearGradient(lbx, lby, lbx + bSize, lby + bSize);
+              lg.addColorStop(0, '#2DD4BF');
+              lg.addColorStop(1, '#0D9488');
+              ctx.fillStyle = lg;
+            } else {
+              ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+            }
+            ctx.fill();
+            ctx.strokeStyle = isLit ? '#F6DFB0' : 'rgba(148, 163, 184, 0.26)';
+            ctx.lineWidth = 1.5;
+            ctx.stroke();
+
+            ctx.fillStyle = isLit ? '#07090F' : '#E5C17B';
+            ctx.font = `800 ${Math.round(lerp(22, 26, snapU))}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(letters[idx], lbx + bSize / 2, lby + bSize / 2 + 1);
+
+            const textX = lbx + bSize + 24;
+            const rPad = isLit ? 215 : 28;
+            const availW = Math.max(200, w - (textX - x) - rPad);
+
+            if (snapU > 0.25) {
+              ctx.save();
+              ctx.globalAlpha = alpha * smoothstep(0.25, 0.72, snapU);
+              ctx.font = '700 12px "JetBrains Mono", monospace';
+              ctx.fillStyle = '#2DD4BF';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'top';
+              ctx.fillText('VERIFIED CORRECT ANSWER', textX, y + 26);
+              ctx.restore();
+            }
+
+            const fitO = fitWrappedText(ctx, options[idx], availW, h - 54, Math.round(lerp(25, 31, snapU)), 18, isLit ? 700 : 600, 1.3);
+            ctx.font = `${isLit ? 700 : 600} ${fitO.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = '#FFFFFF';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const y0 = y + h / 2 + snapU * 10 - fitO.totalHeight / 2 + fitO.lineHeight / 2;
+            fitO.lines.forEach((ln, li) => ctx.fillText(ln, textX, y0 + li * fitO.lineHeight));
+
+            if (isLit) {
+              const pop = springOut(invLerp(0.08, 0.42, revealP), 5.6, 8.0);
+              ctx.save();
+              const pw = 152, ph = 42;
+              const ppx = x + w - pw - 28, ppy = y + h / 2 - ph / 2;
+              ctx.translate(ppx + pw / 2, ppy + ph / 2);
+              ctx.scale(pop, pop);
+              ctx.translate(-(ppx + pw / 2), -(ppy + ph / 2));
+
+              drawRoundedRectPath(ctx, ppx, ppy, pw, ph, 21);
+              ctx.fillStyle = 'rgba(45, 212, 191, 0.18)';
+              ctx.fill();
+              ctx.strokeStyle = '#2DD4BF';
+              ctx.lineWidth = 1.6;
+              ctx.stroke();
+
+              ctx.fillStyle = '#2DD4BF';
+              ctx.beginPath(); ctx.arc(ppx + 22, ppy + ph / 2, 12, 0, Math.PI * 2); ctx.fill();
+
+              ctx.strokeStyle = '#07090F';
+              ctx.lineWidth = 2.6;
+              ctx.lineCap = 'round';
+              ctx.lineJoin = 'round';
+              ctx.beginPath();
+              ctx.moveTo(ppx + 17, ppy + ph / 2 + 0.5);
+              ctx.lineTo(ppx + 20.8, ppy + ph / 2 + 4.2);
+              ctx.lineTo(ppx + 27.5, ppy + ph / 2 - 4.2);
+              ctx.stroke();
+
+              ctx.fillStyle = '#F0FDFA';
+              ctx.font = '800 13.5px "JetBrains Mono", monospace';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText('VERIFIED', ppx + 42, ppy + ph / 2 + 0.5);
+              ctx.restore();
+            }
+            ctx.restore();
+
+            if (slice.phase === 'reveal') {
+              drawRevealParticles(ctx, cx, cy, w, h, revealP);
+            }
+          }
+        });
+
+        ctx.restore();
+      }
+
+      /* ---------- REVERSE FACE (180° SYNCED PRISM FLIP -> TWO-COLUMN CONCEPT BRIEFING) ---------- */
+      function drawReverseBriefingFace(ctx, slice, flipAngle, globalExitAlpha) {
+        const mcq = slice.mcq;
+        const options = (mcq.options || ['A', 'B', 'C', 'D']).slice(0, 4);
+        const correctIdx = clamp(Number(mcq.correctIndex) || 0, 0, 3);
+        const letters = ['A', 'B', 'C', 'D'];
+
+        const flipScaleX = Math.max(0.001, Math.abs(Math.cos(flipAngle)));
+        const flipBright = 1 - Math.sin(flipAngle) * 0.42;
+
+        const slabX = 160, slabY = 136, slabW = 1600, slabH = 858;
+        const exitSlideY = slice.phase === 'transition' ? -easeInOutQuart(slice.phaseProgress) * 65 : 0;
+        const exitScale = slice.phase === 'transition' ? lerp(1.0, 0.93, easeInOutQuart(slice.phaseProgress)) : 1.0;
+
+        ctx.save();
+        ctx.globalAlpha = globalExitAlpha * flipBright;
+        ctx.translate(960, 565 + exitSlideY);
+        ctx.scale(flipScaleX * exitScale, (1 + Math.sin(flipAngle) * 0.025) * exitScale);
+        ctx.translate(-960, -565);
+
+        const postFlipTime = Math.max(0, (slice.phase === 'flip' ? slice.phaseTime : state.notesSec) - FLIP_TURN_SEC * 0.5);
+        drawObsidianGlassCard(ctx, slabX, slabY, slabW, slabH, 28, {
+          fillTop: 'rgba(13, 19, 34, 0.92)',
+          fillBot: 'rgba(7, 9, 15, 0.97)',
+          border: 'rgba(229, 193, 123, 0.38)',
+          topSpecular: 'rgba(246, 223, 176, 0.72)',
+          glowColor: 'rgba(229, 193, 123, 0.14)',
+          glowBlur: 44,
+          sheenProgress: slice.phase === 'flip' ? invLerp(0.45, 1.25, slice.phaseTime) : -1,
+          borderWidth: 1.7
+        });
+
+        // Header Lockup
+        const hdrH = 112;
+        ctx.save();
+        drawRoundedRectPath(ctx, slabX, slabY, slabW, hdrH, 28);
+        ctx.clip();
+        const hdrBg = ctx.createLinearGradient(slabX, slabY, slabX + slabW, slabY + hdrH);
+        hdrBg.addColorStop(0, 'rgba(45, 212, 191, 0.15)');
+        hdrBg.addColorStop(0.55, 'rgba(229, 193, 123, 0.08)');
+        hdrBg.addColorStop(1, 'rgba(13, 19, 34, 0.0)');
+        ctx.fillStyle = hdrBg;
+        ctx.fillRect(slabX, slabY, slabW, hdrH);
+        ctx.restore();
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+        ctx.fillRect(slabX + 36, slabY + hdrH, slabW - 72, 1.2);
+
+        // Verified Badge
+        const badgeX = slabX + 44, badgeY = slabY + 30;
+        drawRoundedRectPath(ctx, badgeX, badgeY, 52, 52, 14);
+        const bgG = ctx.createLinearGradient(badgeX, badgeY, badgeX + 52, badgeY + 52);
+        bgG.addColorStop(0, '#2DD4BF');
+        bgG.addColorStop(1, '#0D9488');
+        ctx.fillStyle = bgG;
+        ctx.fill();
+        ctx.strokeStyle = '#F6DFB0';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#07090F';
+        ctx.font = '800 24px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(letters[correctIdx], badgeX + 26, badgeY + 27);
+
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'top';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#2DD4BF';
+        ctx.fillText(`VERIFIED ANSWER  •  ${String(mcq.category || 'GENERAL').toUpperCase()}`, badgeX + 70, slabY + 27);
+
+        const ansFit = fitWrappedText(ctx, options[correctIdx], slabW - 360, 44, 28, 19, 700, 1.2);
+        ctx.font = `700 ${ansFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#FFFFFF';
+        ctx.fillText(ansFit.lines.join(' '), badgeX + 70, slabY + 49);
+
+        const tagW = 196, tagH = 34;
+        const tagX = slabX + slabW - tagW - 44, tagY = slabY + 39;
+        drawRoundedRectPath(ctx, tagX, tagY, tagW, tagH, 17);
+        ctx.fillStyle = 'rgba(229, 193, 123, 0.14)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(229, 193, 123, 0.44)';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.fillStyle = '#F6DFB0';
+        ctx.font = '700 12px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('CONCEPT BRIEFING', tagX + tagW / 2, tagY + tagH / 2 + 0.5);
+
+        // Two-Column Body
+        const bodyTop = slabY + hdrH + 30;
+        const bodyH = slabH - hdrH - 64;
+        const leftX = slabX + 44, leftW = 948;
+        const rightX = leftX + leftW + 34, rightW = slabW - 88 - leftW - 34;
+
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+        ctx.fillRect(leftX + leftW + 16, bodyTop + 6, 1.2, bodyH - 12);
+
+        // Left Column: 3 Bullet Points with Progressive Sequential Spotlight Highlighting
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#94A3B8';
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.fillText('KEY ANALYSIS  //  SEQUENTIAL BRIEFING', leftX, bodyTop + 14);
+
+        const points = (mcq.explanationPoints || ['Detailed analysis loaded from JSON.']).slice(0, 3);
+        const activeIdx = getActiveNoteIndex(slice);
+        const ptsTop = bodyTop + 42;
+        const slotGap = 18;
+        const slotH = (bodyH - 46 - slotGap * (points.length - 1)) / points.length;
+
+        points.forEach((pt, pi) => {
+          const sy = ptsTop + pi * (slotH + slotGap);
+          const isFocus = pi === activeIdx;
+          const isPast = pi < activeIdx;
+          const pReveal = easeOutCubic(invLerp(0.12 + pi * 0.14, 0.58 + pi * 0.14, postFlipTime));
+
+          ctx.save();
+          ctx.globalAlpha = globalExitAlpha * flipBright * pReveal;
+          const slideY = (1 - pReveal) * 16;
+
+          drawRoundedRectPath(ctx, leftX, sy + slideY, leftW, slotH, 18);
+          if (isFocus) {
+            const fg = ctx.createLinearGradient(leftX, sy, leftX + leftW, sy + slotH);
+            fg.addColorStop(0, 'rgba(229, 193, 123, 0.14)');
+            fg.addColorStop(1, 'rgba(45, 212, 191, 0.06)');
+            ctx.fillStyle = fg;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(229, 193, 123, 0.46)';
+            ctx.lineWidth = 1.4;
+            ctx.stroke();
+
+            ctx.shadowColor = 'rgba(229, 193, 123, 0.85)';
+            ctx.shadowBlur = 10;
+            drawRoundedRectPath(ctx, leftX, sy + slideY + 18, 4.5, slotH - 36, 3);
+            ctx.fillStyle = '#E5C17B';
+            ctx.fill();
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.07)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          const nbx = leftX + 24, nby = sy + slideY + slotH / 2 - 20;
+          drawRoundedRectPath(ctx, nbx, nby, 40, 40, 11);
+          ctx.fillStyle = isFocus ? '#E5C17B' : isPast ? 'rgba(45, 212, 191, 0.22)' : 'rgba(30, 41, 59, 0.85)';
+          ctx.fill();
+          ctx.fillStyle = isFocus ? '#07090F' : isPast ? '#2DD4BF' : '#64748B';
+          ctx.font = '800 15px "JetBrains Mono", monospace';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(`0${pi + 1}`, nbx + 20, nby + 20.5);
+
+          const fitP = fitWrappedText(ctx, pt, leftW - 108, slotH - 28, 23, 17, isFocus ? 600 : 500, 1.38);
+          ctx.font = `${isFocus ? 600 : 500} ${fitP.fontSize}px "Plus Jakarta Sans", sans-serif`;
+          ctx.fillStyle = isFocus ? '#FFFFFF' : isPast ? '#CBD5E1' : '#94A3B8';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          const ty0 = sy + slideY + slotH / 2 - fitP.totalHeight / 2 + fitP.lineHeight / 2;
+          fitP.lines.forEach((ln, li) => ctx.fillText(ln, nbx + 56, ty0 + li * fitP.lineHeight));
+          ctx.restore();
+        });
+
+        // Right Column: EXAM KEY High-Yield Stat Tile + QUICK MEMORY ANCHOR Pill Card
+        const keyH = 312;
+        drawRoundedRectPath(ctx, rightX, bodyTop, rightW, keyH, 20);
+        const keyBg = ctx.createLinearGradient(rightX, bodyTop, rightX, bodyTop + keyH);
+        keyBg.addColorStop(0, 'rgba(229, 193, 123, 0.14)');
+        keyBg.addColorStop(1, 'rgba(13, 19, 34, 0.56)');
+        ctx.fillStyle = keyBg;
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(229, 193, 123, 0.40)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+
+        ctx.fillStyle = '#E5C17B';
+        ctx.beginPath(); ctx.arc(rightX + 28, bodyTop + 32, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#F6DFB0';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('EXAM KEY  •  HIGH-YIELD', rightX + 42, bodyTop + 33);
+
+        const statStr = String(mcq.examKeyStat || 'HIGH-YIELD');
+        let sf = 54;
+        ctx.font = `800 ${sf}px "Plus Jakarta Sans", sans-serif`;
+        while (ctx.measureText(statStr).width > rightW - 56 && sf > 26) {
+          sf -= 2;
+          ctx.font = `800 ${sf}px "Plus Jakarta Sans", sans-serif`;
+        }
+        const sg = ctx.createLinearGradient(rightX + 28, bodyTop + 80, rightX + rightW - 28, bodyTop + 150);
+        sg.addColorStop(0, '#FFFFFF');
+        sg.addColorStop(0.55, '#F6DFB0');
+        sg.addColorStop(1, '#E5C17B');
+        ctx.shadowColor = 'rgba(229, 193, 123, 0.35)';
+        ctx.shadowBlur = 16;
+        ctx.fillStyle = sg;
+        ctx.fillText(statStr, rightX + 28, bodyTop + 114);
+        ctx.shadowBlur = 0;
+
+        drawRoundedRectPath(ctx, rightX + 28, bodyTop + 160, 76, 4, 2);
+        ctx.fillStyle = '#E5C17B';
+        ctx.fill();
+
+        const detFit = fitWrappedText(ctx, mcq.examKeyDetail || '', rightW - 56, 114, 21, 16, 600, 1.42);
+        ctx.font = `600 ${detFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#E2E8F0';
+        ctx.textBaseline = 'top';
+        detFit.lines.forEach((ln, li) => ctx.fillText(ln, rightX + 28, bodyTop + 182 + li * detFit.lineHeight));
+
+        // Lower Box: QUICK MEMORY ANCHOR
+        const memY = bodyTop + keyH + 22;
+        const memH = bodyH - keyH - 22;
+        drawRoundedRectPath(ctx, rightX, memY, rightW, memH, 20);
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.03)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(45, 212, 191, 0.34)';
+        ctx.lineWidth = 1.3;
+        ctx.stroke();
+
+        ctx.fillStyle = '#2DD4BF';
+        ctx.beginPath(); ctx.arc(rightX + 28, memY + 32, 4.5, 0, Math.PI * 2); ctx.fill();
+        ctx.font = '700 13px "JetBrains Mono", monospace';
+        ctx.fillStyle = '#5EEAD4';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('QUICK MEMORY ANCHOR', rightX + 42, memY + 33);
+
+        const memFit = fitWrappedText(ctx, mcq.memoryAnchor || '', rightW - 56, memH - 135, 22, 16, 600, 1.42);
+        ctx.font = `600 ${memFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+        ctx.fillStyle = '#F8FAFC';
+        ctx.textBaseline = 'top';
+        memFit.lines.forEach((ln, li) => ctx.fillText(ln, rightX + 28, memY + 62 + li * memFit.lineHeight));
+
+        const tags = (mcq.tags || []).slice(0, 3);
+        let tx = rightX + 28;
+        const ty = memY + memH - 54;
+        ctx.font = '700 12.5px "JetBrains Mono", monospace';
+        tags.forEach((tg) => {
+          const lbl = `# ${String(tg).toUpperCase()}`;
+          const tw = ctx.measureText(lbl).width + 24;
+          if (tx + tw > rightX + rightW - 18) return;
+          drawRoundedRectPath(ctx, tx, ty, tw, 32, 10);
+          ctx.fillStyle = 'rgba(45, 212, 191, 0.14)';
+          ctx.fill();
+          ctx.strokeStyle = 'rgba(45, 212, 191, 0.40)';
+          ctx.lineWidth = 1.1;
+          ctx.stroke();
+          ctx.fillStyle = '#F0FDFA';
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(lbl, tx + 12, ty + 16.5);
+          tx += tw + 10;
+        });
+
+        ctx.restore();
+      }
+
+      /* ---------- 3.0s SWAYAMPREP GOLDEN LOGO END LOCKUP ---------- */
+      function drawEndLockup(ctx, slice) {
+        const p = slice.phaseProgress;
+        const veil = smoothstep(0.0, 0.30, p);
+        const lockP = invLerp(0.08, 0.62, p);
+
+        const bg = ctx.createRadialGradient(960, 520, 60, 960, 540, 1180);
+        bg.addColorStop(0, `rgba(13, 19, 34, ${veil * 0.80})`);
+        bg.addColorStop(0.65, `rgba(7, 9, 15, ${veil * 0.92})`);
+        bg.addColorStop(1, `rgba(4, 6, 10, ${veil * 0.97})`);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1920, 1080);
+
+        if (lockP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = easeOutCubic(lockP);
+          drawSwayamPrepEmblem2D(ctx, 960, 382, 220, clamp(lockP * 1.25, 0, 1));
+          ctx.restore();
+        }
+
+        const titleP = easeOutCubic(invLerp(0.20, 0.62, p));
+        if (titleP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = titleP;
+          const ty = 588 + (1 - titleP) * 26;
+          const tg = ctx.createLinearGradient(640, ty - 40, 1280, ty + 40);
+          tg.addColorStop(0, '#F8FAFC');
+          tg.addColorStop(0.5, '#F6DFB0');
+          tg.addColorStop(1, '#E5C17B');
+          ctx.font = '800 92px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(229, 193, 123, 0.40)';
+          ctx.shadowBlur = 28;
+          ctx.fillStyle = tg;
+          ctx.fillText('SWAYAMPREP', 960, ty);
+          ctx.shadowBlur = 0;
+
+          const rw = 290 * titleP;
+          const rg = ctx.createLinearGradient(960 - rw, 0, 960 + rw, 0);
+          rg.addColorStop(0, 'rgba(229, 193, 123, 0)');
+          rg.addColorStop(0.5, '#E5C17B');
+          rg.addColorStop(1, 'rgba(229, 193, 123, 0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(960 - rw, ty + 62, rw * 2, 2.8);
+          ctx.restore();
+        }
+
+        const subP = easeOutCubic(invLerp(0.34, 0.72, p));
+        if (subP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = subP;
+          ctx.fillStyle = '#E2E8F0';
+          ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('DAILY CURRENT AFFAIRS  •  CLARITY THAT COMPOUNDS', 960, 704 + (1 - subP) * 16);
+
+          ctx.fillStyle = '#94A3B8';
+          ctx.font = '700 15px "JetBrains Mono", monospace';
+          ctx.fillText('UPSC  •  OPSC  •  SSC  •  SUBSCRIBE FOR DAILY SESSIONS', 960, 756 + (1 - subP) * 16);
+          ctx.restore();
+        }
+      }
+
+      /* =====================================================================
+       * 8. MASTER HYBRID COMPOSITOR
+       * ===================================================================== */
+      function renderMasterFrame(globalTimeSec) {
+        const slice = getTimelineSlice(globalTimeSec);
+        const W = masterCanvas.width;
+        const H = masterCanvas.height;
+
+        if (state.hasWebGL) {
+          updateThreeCyclorama(globalTimeSec, slice);
+          masterCtx.drawImage(webglCanvas, 0, 0, W, H);
+        } else {
+          drawFallbackCyclorama(masterCtx, W, H);
+        }
+
+        // Edge Vignette
+        const vig = masterCtx.createRadialGradient(W * 0.5, H * 0.5, W * 0.30, W * 0.5, H * 0.5, W * 0.74);
+        vig.addColorStop(0, 'rgba(7, 9, 15, 0)');
+        vig.addColorStop(1, 'rgba(4, 6, 10, 0.54)');
+        masterCtx.fillStyle = vig;
+        masterCtx.fillRect(0, 0, W, H);
+
+        // Layer 2 in 1920x1080 virtual coordinate space
+        masterCtx.save();
+        masterCtx.scale(W / 1920, H / 1080);
+
+        drawTopHUD(masterCtx, slice);
+
+        if (slice.isEndLockup) {
+          drawEndLockup(masterCtx, slice);
+        } else {
+          const flipAngle = getPrismFlipAngle(slice);
+          const exitAlpha = slice.phase === 'transition'
+            ? 1 - smoothstep(0.10, 0.85, slice.phaseProgress)
+            : 1;
+
+          if (flipAngle < Math.PI / 2) {
+            drawFrontFace(masterCtx, slice, flipAngle, exitAlpha);
+          } else {
+            drawReverseBriefingFace(masterCtx, slice, flipAngle, exitAlpha);
+          }
+
+          // Specular champagne-gold glare right at 90° prism flip midpoint
+          if (slice.phase === 'flip' && slice.phaseTime < FLIP_TURN_SEC) {
+            const edgeGlow = Math.pow(Math.sin(flipAngle), 6);
+            if (edgeGlow > 0.02) {
+              const glare = masterCtx.createLinearGradient(960 - 95, 0, 960 + 95, 0);
+              glare.addColorStop(0, 'rgba(246, 223, 176, 0)');
+              glare.addColorStop(0.5, `rgba(246, 223, 176, ${edgeGlow * 0.54})`);
+              glare.addColorStop(1, 'rgba(246, 223, 176, 0)');
+              masterCtx.fillStyle = glare;
+              masterCtx.fillRect(960 - 95, 110, 190, 900);
+            }
+          }
+
+          if (slice.phase === 'transition') {
+            const wProg = slice.phaseProgress;
+            const wx = lerp(-320, 2240, easeInOutQuart(wProg));
+            const wg = masterCtx.createLinearGradient(wx - 220, 0, wx + 220, 1080);
+            wg.addColorStop(0, 'rgba(229, 193, 123, 0)');
+            wg.addColorStop(0.5, `rgba(229, 193, 123, ${Math.sin(wProg * Math.PI) * 0.28})`);
+            wg.addColorStop(1, 'rgba(229, 193, 123, 0)');
+            masterCtx.fillStyle = wg;
+            masterCtx.fillRect(0, 0, 1920, 1080);
+          }
+        }
+
+        // Ultra-thin master bottom progress bar
+        const totalFrac = clamp(globalTimeSec / getTotalDuration(), 0, 1);
+        masterCtx.fillStyle = 'rgba(255, 255, 255, 0.10)';
+        masterCtx.fillRect(0, 1076, 1920, 4);
+        const pg = masterCtx.createLinearGradient(0, 0, 1920, 0);
+        pg.addColorStop(0, '#E5C17B');
+        pg.addColorStop(0.55, '#F6DFB0');
+        pg.addColorStop(1, '#2DD4BF');
+        masterCtx.fillStyle = pg;
+        masterCtx.fillRect(0, 1076, 1920 * totalFrac, 4);
+
+        masterCtx.restore();
+
+        // Sync audio engine cues & Auto-Swell
+        processSliceAudioCues(slice);
+      }
+
+      function applyResolution(res) {
+        state.resolution = res;
+        const w = res === 1080 ? 1920 : 1280;
+        const h = res === 1080 ? 1080 : 720;
+
+        masterCanvas.width = w;
+        masterCanvas.height = h;
+        if (state.hasWebGL && renderer) {
+          webglCanvas.width = w;
+          webglCanvas.height = h;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+
+        document.getElementById('stageStatusPill').textContent = `${w}×${h} KINETIC PRISM • ${state.hasWebGL ? '3D CYCLORAMA' : '2D FALLBACK'}`;
+        const b1080 = document.getElementById('btnRes1080');
+        const b720 = document.getElementById('btnRes720');
+        if (res === 1080) {
+          b1080.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#161F36] text-champagne border border-champagne/35 transition';
+          b720.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition';
+        } else {
+          b720.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#161F36] text-champagne border border-champagne/35 transition';
+          b1080.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition';
+        }
+        renderMasterFrame(state.globalTime);
+      }
+
+      /* =====================================================================
+       * 9. STUDIO UI BUILDERS & JSON VALIDATION
+       * ===================================================================== */
+      function rebuildQuickJumpBar() {
+        const bar = document.getElementById('quickJumpBar');
+        bar.innerHTML = '';
+        state.mcqs.forEach((m, idx) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          const shortCat = String(m.category || 'MCQ').split('&')[0].trim().slice(0, 10);
+          btn.className = 'mcq-pill shrink-0 px-2.5 py-1 rounded-lg text-[11px] font-mono font-semibold bg-midnight hover:bg-slate-800 text-slate-300 border border-white/[0.08] transition flex items-center gap-1.5';
+          btn.innerHTML = `<span class="text-champagne font-bold">${String(idx + 1).padStart(2, '0')}</span><span class="capitalize">${shortCat.toLowerCase()}</span>`;
+          btn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            state.globalTime = idx * getMcqDuration() + 0.01;
+            state.lastCueKey = '';
+            renderMasterFrame(state.globalTime);
+            syncTransportUI();
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function rebuildTimelineTrack() {
+        const track = document.getElementById('timelineTrack');
+        track.innerHTML = '';
+        const mcqDur = getMcqDuration();
+        const total = getTotalDuration();
+
+        const segs = [
+          { dur: PHASE_ARRIVE_SEC, cls: 'bg-sky-500/45' },
+          { dur: state.timerSec, cls: 'bg-champagne/45' },
+          { dur: PHASE_REVEAL_SEC, cls: 'bg-emeraldTeal/55' },
+          { dur: state.notesSec, cls: 'bg-amber-400/40' },
+          { dur: PHASE_TRANSITION_SEC, cls: 'bg-indigo-500/40' }
+        ];
+
+        state.mcqs.forEach(() => {
+          const grp = document.createElement('div');
+          grp.style.width = `${(mcqDur / total) * 100}%`;
+          grp.className = 'h-full flex border-r border-[#04060A]';
+          segs.forEach((s) => {
+            const el = document.createElement('div');
+            el.style.width = `${(s.dur / mcqDur) * 100}%`;
+            el.className = `h-full ${s.cls} border-r border-black/15 last:border-r-0`;
+            grp.appendChild(el);
+          });
+          track.appendChild(grp);
+        });
+
+        const endEl = document.createElement('div');
+        endEl.style.width = `${(END_LOCKUP_SEC / total) * 100}%`;
+        endEl.className = 'h-full bg-gradient-to-r from-champagne/55 to-emeraldTeal/55';
+        track.appendChild(endEl);
+      }
+
+      function syncTransportUI() {
+        const total = getTotalDuration();
+        const slice = getTimelineSlice(state.globalTime);
+        const pct = clamp((state.globalTime / total) * 100, 0, 100);
+
+        document.getElementById('timelinePlayhead').style.left = `${pct}%`;
+        document.getElementById('timeNow').textContent = formatTimecode(state.globalTime);
+        document.getElementById('timeTotal').textContent = formatTimecode(total);
+
+        document.querySelectorAll('.mcq-pill').forEach((btn, idx) => {
+          const active = !slice.isEndLockup && idx === slice.mcqIndex;
+          btn.classList.toggle('border-champagne/60', active);
+          btn.classList.toggle('bg-[#17203A]', active);
+          btn.classList.toggle('text-white', active);
+          btn.classList.toggle('border-white/[0.08]', !active);
+          btn.classList.toggle('bg-midnight', !active);
+        });
+
+        document.querySelectorAll('.phase-jump-btn').forEach((btn) => {
+          const active = !slice.isEndLockup && btn.dataset.phase === slice.phase;
+          btn.classList.toggle('border-champagne/60', active);
+          btn.classList.toggle('bg-[#17203A]', active);
+          btn.classList.toggle('border-white/[0.08]', !active);
+          btn.classList.toggle('bg-midnight', !active);
+        });
+      }
+
+      function syncPlayPauseUI() {
+        document.getElementById('iconPause').classList.toggle('hidden', !state.playing);
+        document.getElementById('iconPlay').classList.toggle('hidden', state.playing);
+        document.getElementById('labelPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+        audioEngine.updateMixerParams();
+      }
+
+      function syncAudioButtonsUI() {
+        const styleToggle = (btnId, dotId, on, onClasses) => {
+          const btn = document.getElementById(btnId);
+          const dot = document.getElementById(dotId);
+          if (on) {
+            btn.className = `px-2.5 py-1.5 rounded-lg text-[11px] font-semibold transition flex items-center gap-1.5 ${onClasses}`;
+            dot.classList.remove('opacity-30');
+          } else {
+            btn.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-semibold bg-obsidian text-slate-500 border border-white/[0.08] transition flex items-center gap-1.5';
+            dot.classList.add('opacity-30');
+          }
+        };
+
+        styleToggle('btnAmbientToggle', 'dotAmbient', state.ambientEnabled, 'bg-champagne/15 text-champagne border border-champagne/40');
+        styleToggle('btnSfxToggle', 'dotSfx', state.sfxEnabled, 'bg-emeraldTeal/15 text-emeraldTeal border border-emeraldTeal/40');
+        styleToggle('btnVoiceEqToggle', 'dotVoiceEq', state.voiceEqEnabled, 'bg-sky-500/15 text-sky-300 border border-sky-400/40');
+        styleToggle('btnAutoSwellToggle', 'dotAutoSwell', state.autoSwellEnabled, 'bg-amber-500/15 text-amber-200 border border-amber-400/40');
+
+        const dbTag = state.musicDb <= -18 && state.musicDb >= -26
+          ? '<span class="text-[10px] text-emeraldTeal font-normal">(Voice-Safe)</span>'
+          : state.musicDb < -26
+          ? '<span class="text-[10px] text-slate-400 font-normal">(Whisper)</span>'
+          : '<span class="text-[10px] text-amber-300 font-normal">(Rich)</span>';
+        document.getElementById('valMusicDb').innerHTML = `${state.musicDb} dB ${dbTag}`;
+      }
+
+      function validateJsonText(raw) {
+        const badge = document.getElementById('jsonValidationBadge');
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed) || parsed.length === 0) throw new Error('JSON must be a non-empty array of MCQ objects.');
+          if (parsed.length > 20) throw new Error(`Maximum 20 MCQs supported (found ${parsed.length}).`);
+          parsed.forEach((it, i) => {
+            if (!it.question || typeof it.question !== 'string') throw new Error(`MCQ #${i + 1} needs a "question" string.`);
+            if (!Array.isArray(it.options) || it.options.length < 2) throw new Error(`MCQ #${i + 1} needs an "options" array.`);
+          });
+          const est = formatTimecode(parsed.length * getMcqDuration() + END_LOCKUP_SEC);
+          badge.className = 'flex items-center gap-2 text-xs font-mono text-emeraldTeal';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emeraldTeal"></span><span>Valid JSON • ${parsed.length} MCQ${parsed.length > 1 ? 's' : ''} • Est. Video ${est}</span>`;
+          return { ok: true, data: parsed };
+        } catch (err) {
+          badge.className = 'flex items-center gap-2 text-xs font-mono text-red-400';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span><span>${err.message}</span>`;
+          return { ok: false, error: err.message };
+        }
+      }
+
+      function normalizeMcqs(arr) {
+        return arr.slice(0, 20).map((it) => {
+          const opts = Array.isArray(it.options) ? it.options.slice(0, 4).map(String) : ['A', 'B', 'C', 'D'];
+          while (opts.length < 4) opts.push('—');
+          return {
+            category: String(it.category || 'CURRENT AFFAIRS').toUpperCase(),
+            question: String(it.question || ''),
+            options: opts,
+            correctIndex: clamp(Number(it.correctIndex) || 0, 0, 3),
+            explanationPoints: Array.isArray(it.explanationPoints) && it.explanationPoints.length
+              ? it.explanationPoints.slice(0, 3).map(String)
+              : ['Core explanation loaded automatically from JSON.'],
+            examKeyStat: String(it.examKeyStat || 'HIGH-YIELD'),
+            examKeyDetail: String(it.examKeyDetail || 'High-yield competitive exam static hook.'),
+            memoryAnchor: String(it.memoryAnchor || 'Anchor the core concept to eliminate distractors rapidly.'),
+            tags: Array.isArray(it.tags) ? it.tags.slice(0, 3).map(String) : ['Current Affairs', 'Prelims']
+          };
+        });
+      }
+
+      /* =====================================================================
+       * 10. MASTER HD WEBM EXPORTER (60FPS VIDEO + OBSIDIAN AMBIENT + SFX)
+       * ===================================================================== */
+      async function exportMasterWebM() {
+        if (state.isExporting) return;
+        if (typeof MediaRecorder === 'undefined' || !masterCanvas.captureStream) {
+          showToast('MediaRecorder is unavailable in this browser. Try Chrome or Edge.', 'error');
+          return;
+        }
+
+        // Ensure WebAudio engine is awake so music + SFX bake cleanly into the recording
+        audioEngine.ensureInit();
+
+        const mimes = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const bitrate = state.resolution === 1080 ? 15000000 : 9000000;
+
+        const wasPlaying = state.playing;
+        state.playing = false;
+        state.isExporting = true;
+        state.cancelExport = false;
+        state.lastCueKey = '';
+        audioEngine.updateMixerParams();
+        syncPlayPauseUI();
+
+        const overlay = document.getElementById('renderOverlay');
+        const fill = document.getElementById('renderProgressFill');
+        const pctEl = document.getElementById('renderPctText');
+        const mcqEl = document.getElementById('renderMcqStatus');
+        const etaEl = document.getElementById('renderEtaText');
+        const headingEl = document.getElementById('renderHeading');
+        const detailEl = document.getElementById('renderDetail');
+        const btnExport = document.getElementById('btnExportVideo');
+
+        const totalSec = getTotalDuration();
+        btnExport.disabled = true;
+        overlay.classList.remove('hidden');
+        headingEl.textContent = `Rendering ${state.resolution}p Master (${state.mcqs.length} MCQs)...`;
+        detailEl.textContent = `${masterCanvas.width}×${masterCanvas.height} 60fps Video + ${state.ambientEnabled ? 'Obsidian Ambient' : 'Silent Bed'}${state.sfxEnabled ? ' + Micro-SFX' : ''}`;
+        fill.style.width = '0%';
+        pctEl.textContent = '0%';
+
+        try {
+          const canvasStream = masterCanvas.captureStream(60);
+          const tracks = [...canvasStream.getVideoTracks()];
+          if ((state.ambientEnabled || state.sfxEnabled) && audioEngine.streamDest) {
+            const aTracks = audioEngine.streamDest.stream.getAudioTracks();
+            if (aTracks.length) tracks.push(aTracks[0]);
+          }
+          const combined = new MediaStream(tracks);
+          const opts = mimeType ? { mimeType, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
+          const recorder = new MediaRecorder(combined, opts);
+          const chunks = [];
+          recorder.ondataavailable = (ev) => { if (ev.data && ev.data.size > 0) chunks.push(ev.data); };
+          const stopped = new Promise((res) => { recorder.onstop = res; });
+
+          state.globalTime = 0;
+          renderMasterFrame(0);
+          recorder.start(250);
+
+          const perfStart = performance.now();
+          await new Promise((resolve) => {
+            function tick(now) {
+              if (state.cancelExport) { resolve(); return; }
+              const elapsed = (now - perfStart) / 1000;
+              const t = Math.min(totalSec - 0.001, elapsed);
+              state.globalTime = t;
+              renderMasterFrame(t);
+              syncTransportUI();
+              drawAudioMeter();
+
+              const pct = Math.min(100, Math.round((elapsed / totalSec) * 100));
+              const sl = getTimelineSlice(t);
+              fill.style.width = `${pct}%`;
+              pctEl.textContent = `${pct}%`;
+              mcqEl.textContent = sl.isEndLockup
+                ? 'End Lockup'
+                : `MCQ ${String(sl.mcqIndex + 1).padStart(2, '0')} / ${String(state.mcqs.length).padStart(2, '0')}`;
+              etaEl.textContent = `ETA: ${Math.max(0, Math.ceil(totalSec - elapsed))}s`;
+
+              if (elapsed < totalSec) requestAnimationFrame(tick);
+              else setTimeout(resolve, 100);
+            }
+            requestAnimationFrame(tick);
+          });
+
+          if (recorder.state !== 'inactive') recorder.stop();
+          await stopped;
+
+          if (!state.cancelExport && chunks.length) {
+            const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'SwayamPrep_KineticPrism_ObsidianAmbient.webm';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 6000);
+            showToast(`Exported SwayamPrep_KineticPrism_ObsidianAmbient.webm (${(blob.size / (1024 * 1024)).toFixed(2)} MB)!`, 'success');
+          } else if (state.cancelExport) {
+            showToast('Video export cancelled.', 'info');
+          }
+        } catch (err) {
+          console.error('WebM export error:', err);
+          showToast(`Export failed: ${err.message}`, 'error');
+        } finally {
+          state.isExporting = false;
+          state.cancelExport = false;
+          btnExport.disabled = false;
+          overlay.classList.add('hidden');
+          state.playing = wasPlaying;
+          state.lastPerf = null;
+          audioEngine.updateMixerParams();
+          syncPlayPauseUI();
+          renderMasterFrame(state.globalTime);
+        }
+      }
+
+      /* =====================================================================
+       * 11. STUDIO EVENT BINDINGS & ANIMATION LOOP
+       * ===================================================================== */
+      function bindStudioEvents() {
+        document.getElementById('headerLogoSlot').innerHTML = getHeaderLogoSVG();
+
+        // Seamless AudioContext unlock on first user interaction anywhere
+        const unlock = () => {
+          audioEngine.ensureInit();
+          updateAudioUnlockPill();
+        };
+        window.addEventListener('pointerdown', unlock, { once: true });
+        document.getElementById('btnUnlockAudio').addEventListener('click', () => {
+          audioEngine.ensureInit();
+          audioEngine.playPhaseBloomChime(2);
+          showToast('Obsidian Ambient & Glass Chimes audio engine active.', 'success');
+        });
+
+        // Play / Pause
+        document.getElementById('btnPlayPause').addEventListener('click', () => {
+          if (state.isExporting) return;
+          audioEngine.ensureInit();
+          if (!state.playing && state.globalTime >= getTotalDuration() - 0.05) state.globalTime = 0;
+          state.playing = !state.playing;
+          state.lastPerf = null;
+          syncPlayPauseUI();
+        });
+
+        // Prev / Restart / Next
+        document.getElementById('btnPrevMcq').addEventListener('click', () => {
+          if (state.isExporting) return;
+          const sl = getTimelineSlice(state.globalTime);
+          const idx = (sl.mcqIndex - 1 + state.mcqs.length) % state.mcqs.length;
+          state.globalTime = idx * getMcqDuration() + 0.01;
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+
+        document.getElementById('btnRestart').addEventListener('click', () => {
+          if (state.isExporting) return;
+          audioEngine.ensureInit();
+          state.globalTime = 0;
+          state.lastCueKey = '';
+          state.playing = true;
+          state.lastPerf = null;
+          syncPlayPauseUI();
+          renderMasterFrame(0);
+          syncTransportUI();
+        });
+
+        document.getElementById('btnNextMcq').addEventListener('click', () => {
+          if (state.isExporting) return;
+          const sl = getTimelineSlice(state.globalTime);
+          const idx = (sl.mcqIndex + 1) % state.mcqs.length;
+          state.globalTime = idx * getMcqDuration() + 0.01;
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+
+        // Quick Phase Jump Pills
+        document.querySelectorAll('.phase-jump-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            audioEngine.ensureInit();
+            const sl = getTimelineSlice(state.globalTime);
+            const base = sl.mcqIndex * getMcqDuration();
+            const b = getPhaseBounds();
+            const map = { timer: b.t1 + 0.12, reveal: b.t2 + 0.08, flip: b.t3 + 0.04 };
+            state.globalTime = base + (map[btn.dataset.phase] || 0);
+            state.lastCueKey = '';
+            renderMasterFrame(state.globalTime);
+            syncTransportUI();
+          });
+        });
+
+        // Timeline Scrubber
+        const track = document.getElementById('timelineTrack');
+        const tip = document.getElementById('timelineTooltip');
+        let scrubbing = false;
+        const seekX = (clientX) => {
+          const r = track.getBoundingClientRect();
+          const frac = clamp((clientX - r.left) / r.width, 0, 0.9999);
+          state.globalTime = frac * getTotalDuration();
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        };
+        track.addEventListener('pointerdown', (e) => {
+          if (state.isExporting) return;
+          scrubbing = true;
+          track.setPointerCapture(e.pointerId);
+          seekX(e.clientX);
+        });
+        track.addEventListener('pointermove', (e) => {
+          const r = track.getBoundingClientRect();
+          const frac = clamp((e.clientX - r.left) / r.width, 0, 0.9999);
+          const ht = frac * getTotalDuration();
+          const sl = getTimelineSlice(ht);
+          const names = { arrive: 'Arrival', timer: 'Bezel Timer', reveal: '3D Fold Reveal', flip: '180° Flip Notes', transition: 'Transition', end: 'End Lockup' };
+          tip.textContent = sl.isEndLockup
+            ? `End Lockup • ${formatTimecode(ht)}`
+            : `Q${String(sl.mcqIndex + 1).padStart(2, '0')} • ${names[sl.phase]} • ${formatTimecode(ht)}`;
+          tip.style.left = `${clamp(frac * 100, 8, 92)}%`;
+          tip.classList.remove('hidden');
+          if (scrubbing && !state.isExporting) seekX(e.clientX);
+        });
+        track.addEventListener('pointerup', () => { scrubbing = false; });
+        track.addEventListener('pointerleave', () => { scrubbing = false; tip.classList.add('hidden'); });
+
+        // Timing Sliders
+        document.getElementById('sliderTimer').addEventListener('input', (e) => {
+          const oldFrac = state.globalTime / getTotalDuration();
+          state.timerSec = Number(e.target.value);
+          document.getElementById('valTimer').textContent = `${state.timerSec.toFixed(1)}s`;
+          state.globalTime = oldFrac * getTotalDuration();
+          rebuildTimelineTrack();
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+        document.getElementById('sliderNotes').addEventListener('input', (e) => {
+          const oldFrac = state.globalTime / getTotalDuration();
+          state.notesSec = Number(e.target.value);
+          document.getElementById('valNotes').textContent = `${state.notesSec.toFixed(1)}s`;
+          state.globalTime = oldFrac * getTotalDuration();
+          rebuildTimelineTrack();
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+
+        // Audio Mixer Controls
+        document.getElementById('btnAmbientToggle').addEventListener('click', () => {
+          audioEngine.ensureInit();
+          state.ambientEnabled = !state.ambientEnabled;
+          audioEngine.updateMixerParams();
+          syncAudioButtonsUI();
+        });
+
+        document.getElementById('btnSfxToggle').addEventListener('click', () => {
+          audioEngine.ensureInit();
+          state.sfxEnabled = !state.sfxEnabled;
+          syncAudioButtonsUI();
+        });
+
+        document.getElementById('btnVoiceEqToggle').addEventListener('click', () => {
+          audioEngine.ensureInit();
+          state.voiceEqEnabled = !state.voiceEqEnabled;
+          audioEngine.updateMixerParams();
+          syncAudioButtonsUI();
+        });
+
+        document.getElementById('btnAutoSwellToggle').addEventListener('click', () => {
+          audioEngine.ensureInit();
+          state.autoSwellEnabled = !state.autoSwellEnabled;
+          const sl = getTimelineSlice(state.globalTime);
+          audioEngine.updateAutoSwell(!sl.isEndLockup && sl.phase === 'timer');
+          syncAudioButtonsUI();
+        });
+
+        document.getElementById('sliderMusicDb').addEventListener('input', (e) => {
+          audioEngine.ensureInit();
+          state.musicDb = Number(e.target.value);
+          audioEngine.updateMixerParams();
+          syncAudioButtonsUI();
+        });
+
+        // Resolution Buttons
+        document.getElementById('btnRes1080').addEventListener('click', () => !state.isExporting && applyResolution(1080));
+        document.getElementById('btnRes720').addEventListener('click', () => !state.isExporting && applyResolution(720));
+
+        // Export Actions
+        document.getElementById('btnExportVideo').addEventListener('click', exportMasterWebM);
+        document.getElementById('btnCancelRender').addEventListener('click', () => { state.cancelExport = true; });
+        document.getElementById('btnExportWav').addEventListener('click', export30sWavBed);
+
+        // Interactive 3D Cyclorama Camera Drag
+        const btnResetOrbit = document.getElementById('btnResetOrbit');
+        const startDrag = (x, y) => {
+          if (state.isExporting) return;
+          state.isDragging = true; state.dragX = x; state.dragY = y;
+        };
+        const moveDrag = (x, y) => {
+          if (!state.isDragging || state.isExporting) return;
+          const dx = x - state.dragX, dy = y - state.dragY;
+          state.dragX = x; state.dragY = y;
+          state.orbitX = clamp(state.orbitX - dx * 0.004, -1.2, 1.2);
+          state.orbitY = clamp(state.orbitY + dy * 0.004, -0.7, 0.9);
+          btnResetOrbit.classList.remove('hidden');
+          if (!state.playing) renderMasterFrame(state.globalTime);
+        };
+        const endDrag = () => { state.isDragging = false; };
+        masterCanvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+        masterCanvas.addEventListener('touchstart', (e) => e.touches.length === 1 && startDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+        masterCanvas.addEventListener('touchmove', (e) => e.touches.length === 1 && moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+        masterCanvas.addEventListener('touchend', endDrag);
+        btnResetOrbit.addEventListener('click', () => {
+          state.orbitX = 0; state.orbitY = 0;
+          btnResetOrbit.classList.add('hidden');
+          if (!state.playing) renderMasterFrame(state.globalTime);
+        });
+
+        // JSON Slide-Over Drawer
+        const drawer = document.getElementById('jsonDrawer');
+        const backdrop = document.getElementById('drawerBackdrop');
+        const editor = document.getElementById('jsonEditor');
+
+        const openDrawer = () => {
+          editor.value = JSON.stringify(state.mcqs, null, 2);
+          validateJsonText(editor.value);
+          backdrop.classList.remove('hidden');
+          requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+        };
+        const closeDrawer = () => {
+          drawer.classList.add('translate-x-full');
+          setTimeout(() => backdrop.classList.add('hidden'), 280);
+        };
+
+        document.getElementById('btnOpenDrawer').addEventListener('click', openDrawer);
+        document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+        backdrop.addEventListener('click', closeDrawer);
+        editor.addEventListener('input', () => validateJsonText(editor.value));
+
+        document.getElementById('btnCopyPrompt').addEventListener('click', () => {
+          const ok = copyToClipboard(AI_PROMPT_TEMPLATE);
+          showToast(ok ? 'AI Prompt copied! Paste into Gemini/ChatGPT with daily Current Affairs.' : 'Copy failed.', ok ? 'success' : 'error');
+        });
+        document.getElementById('btnLoadPreset5').addEventListener('click', () => {
+          editor.value = JSON.stringify(PRESET_5_MCQS, null, 2);
+          validateJsonText(editor.value);
+          showToast('5-MCQ Preset staged. Click "Apply & Preview".', 'info');
+        });
+        document.getElementById('btnResetDemo3').addEventListener('click', () => {
+          editor.value = JSON.stringify(DEMO_3_MCQS, null, 2);
+          validateJsonText(editor.value);
+          showToast('Reset editor to 3 Core UPSC/OPSC demo MCQs.', 'info');
+        });
+
+        document.getElementById('btnApplyJson').addEventListener('click', () => {
+          const check = validateJsonText(editor.value);
+          if (!check.ok) { showToast(`Fix JSON first: ${check.error}`, 'error'); return; }
+          state.mcqs = normalizeMcqs(check.data);
+          state.globalTime = 0;
+          state.lastCueKey = '';
+          state.lastNumeralKey = '';
+          state.playing = true;
+          state.lastPerf = null;
+          rebuildQuickJumpBar();
+          rebuildTimelineTrack();
+          syncPlayPauseUI();
+          renderMasterFrame(0);
+          syncTransportUI();
+          closeDrawer();
+          showToast(`Loaded ${state.mcqs.length} MCQs into Obsidian Ambient Studio!`, 'success');
+        });
+
+        // Keyboard Shortcuts
+        window.addEventListener('keydown', (e) => {
+          const tag = document.activeElement.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA') return;
+          if (e.code === 'Space') { e.preventDefault(); document.getElementById('btnPlayPause').click(); }
+          else if (e.code === 'ArrowRight') { e.preventDefault(); document.getElementById('btnNextMcq').click(); }
+          else if (e.code === 'ArrowLeft') { e.preventDefault(); document.getElementById('btnPrevMcq').click(); }
+        });
+      }
+
+      function animateLoop(now) {
+        requestAnimationFrame(animateLoop);
+        drawAudioMeter();
+        if (state.isExporting) return;
+
+        if (state.playing) {
+          if (state.lastPerf !== null) {
+            const dt = Math.min(0.1, (now - state.lastPerf) / 1000);
+            state.globalTime += dt;
+            if (state.globalTime >= getTotalDuration()) {
+              state.globalTime = state.globalTime % getTotalDuration();
+              state.lastCueKey = '';
+            }
+          }
+          state.lastPerf = now;
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        } else {
+          state.lastPerf = null;
+        }
+      }
+
+      /* =====================================================================
+       * 12. BOOTSTRAP ON WINDOW LOAD
+       * ===================================================================== */
+      window.onload = function () {
+        try {
+          masterCanvas = document.getElementById('masterCanvas');
+          masterCanvas.width = 1920;
+          masterCanvas.height = 1080;
+          masterCtx = masterCanvas.getContext('2d');
+
+          meterCanvas = document.getElementById('audioMeterCanvas');
+          meterCtx = meterCanvas.getContext('2d');
+
+          initThreeCyclorama();
+          bindStudioEvents();
+          rebuildQuickJumpBar();
+          rebuildTimelineTrack();
+          syncAudioButtonsUI();
+          applyResolution(1080);
+
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+              renderMasterFrame(state.globalTime);
+              syncTransportUI();
+            });
+          }
+
+          renderMasterFrame(0);
+          syncTransportUI();
+          requestAnimationFrame(animateLoop);
+        } catch (err) {
+          console.error('Obsidian Ambient Studio boot error:', err);
+          showToast(`Studio error: ${err.message}`, 'error');
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

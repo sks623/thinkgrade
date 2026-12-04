@@ -1,0 +1,3813 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SwayamPrep — 20-Station Corridor 3D MCQ Studio</title>
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <!-- Google Fonts: Plus Jakarta Sans & JetBrains Mono -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['"Plus Jakarta Sans"', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['"JetBrains Mono"', 'ui-monospace', 'monospace']
+          },
+          colors: {
+            midnight: '#050816',
+            deepNavy: '#0a1026',
+            obsidian: '#0d152e',
+            dawnGold: '#f5b942',
+            dawnLight: '#ffd97d',
+            ivory: '#f8fafc',
+            emeraldCore: '#10b981',
+            emeraldGlow: '#34d399'
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+
+    body {
+      background: radial-gradient(circle at 50% 0%, #0d1636 0%, #050816 58%, #03050f 100%);
+      color: #f8fafc;
+      font-family: 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+    }
+
+    /* Master 16:9 Broadcast Viewport Frame */
+    .viewport-bezel {
+      box-shadow:
+        0 0 0 1px rgba(148, 163, 184, 0.16),
+        0 0 0 4px rgba(5, 8, 22, 0.9),
+        0 28px 72px -18px rgba(0, 0, 0, 0.92),
+        0 0 96px -34px rgba(245, 185, 66, 0.18);
+    }
+
+    /* Primary Dawn Gold Export CTA */
+    .btn-gold-cta {
+      background: linear-gradient(135deg, #f59e0b 0%, #f5b942 48%, #ffd97d 100%);
+      box-shadow: 0 8px 24px -6px rgba(245, 185, 66, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    }
+    .btn-gold-cta:hover:not(:disabled) {
+      filter: brightness(1.06);
+      box-shadow: 0 10px 28px -4px rgba(245, 185, 66, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.6);
+    }
+    .btn-gold-cta:disabled {
+      opacity: 0.55;
+      cursor: not-allowed;
+    }
+
+    /* Custom studio sliders */
+    input[type="range"].studio-slider {
+      -webkit-appearance: none;
+      appearance: none;
+      background: rgba(30, 41, 59, 0.85);
+      height: 5px;
+      border-radius: 999px;
+      outline: none;
+    }
+    input[type="range"].studio-slider::-webkit-slider-thumb {
+      -webkit-appearance: none;
+      appearance: none;
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #f5b942;
+      border: 2px solid #050816;
+      box-shadow: 0 0 10px rgba(245, 185, 66, 0.75);
+      cursor: pointer;
+    }
+    input[type="range"].studio-slider::-moz-range-thumb {
+      width: 14px;
+      height: 14px;
+      border-radius: 999px;
+      background: #f5b942;
+      border: 2px solid #050816;
+      box-shadow: 0 0 10px rgba(245, 185, 66, 0.75);
+      cursor: pointer;
+    }
+
+    /* Sleek thin scrollbars */
+    .thin-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .thin-scroll::-webkit-scrollbar-track {
+      background: rgba(10, 16, 38, 0.6);
+    }
+    .thin-scroll::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.42);
+      border-radius: 999px;
+    }
+    .thin-scroll::-webkit-scrollbar-thumb:hover {
+      background: rgba(245, 185, 66, 0.55);
+    }
+
+    /* Keep 16:9 canvas + transport comfortably visible on desktop viewports */
+    @media (min-width: 1024px) {
+      .stage-fit {
+        max-width: min(100%, calc((100vh - 242px) * 16 / 9));
+      }
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col overflow-x-hidden selection:bg-dawnGold/30 selection:text-amber-100">
+
+  <!-- ==================== TOP BROADCAST STUDIO HEADER ==================== -->
+  <header class="w-full sticky top-0 z-30 border-b border-slate-800/80 bg-[#060a1c]/90 backdrop-blur-xl">
+    <div class="max-w-[1640px] mx-auto px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity + Station Quick-Jump Bar -->
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="flex items-center gap-2.5 shrink-0">
+          <div id="headerLogoSlot" class="w-9 h-9 rounded-xl bg-obsidian border border-dawnGold/35 flex items-center justify-center shadow-lg shadow-amber-500/10">
+            <!-- Vector SwayamPrep Logo Injected -->
+          </div>
+          <div class="leading-tight">
+            <div class="flex items-center gap-1.5">
+              <span class="font-extrabold text-sm sm:text-[15px] tracking-tight text-ivory">SwayamPrep</span>
+              <span class="text-[10px] font-mono font-bold uppercase tracking-wider px-1.5 py-0.5 rounded-md bg-dawnGold/15 text-dawnGold border border-dawnGold/35">20-Station Corridor</span>
+            </div>
+            <p class="text-[11px] text-slate-400 hidden xl:block">3D Architectural Runway &amp; MCQ Compositor</p>
+          </div>
+        </div>
+
+        <div class="h-6 w-px bg-slate-800 hidden md:block"></div>
+
+        <!-- Station Quick-Jump Pills (01..N) -->
+        <div id="stationQuickJump" class="flex items-center gap-1 overflow-x-auto max-w-[42vw] md:max-w-[34vw] lg:max-w-[32vw] py-0.5 thin-scroll">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <!-- Right: Audio, Resolution, JSON Editor & Dual Export Actions -->
+      <div class="flex flex-wrap items-center gap-2">
+        <!-- WebAudio SFX Toggle -->
+        <button id="btnSfxToggle" type="button" class="px-2.5 py-2 rounded-xl text-xs font-semibold bg-obsidian hover:bg-slate-800/90 text-emeraldGlow border border-emeraldCore/35 transition flex items-center gap-1.5" title="Toggle Procedural WebAudio SFX (also recorded into exported WebM)">
+          <svg id="iconSfxOn" class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.536 8.464a5 5 0 010 7.072m2.828-9.9a9 9 0 010 12.728M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15z"/></svg>
+          <svg id="iconSfxOff" class="w-3.5 h-3.5 hidden" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5.586 15H4a1 1 0 01-1-1v-4a1 1 0 011-1h1.586l4.707-4.707C10.923 3.663 12 4.109 12 5v14c0 .891-1.077 1.337-1.707.707L5.586 15zM17 14l2-2m0 0l2-2m-2 2l-2-2m2 2l2 2"/></svg>
+          <span id="sfxLabel" class="hidden sm:inline">SFX: ON</span>
+        </button>
+
+        <!-- Resolution Selector -->
+        <div class="inline-flex rounded-xl bg-[#050816] p-0.5 border border-slate-800">
+          <button id="btnRes1080" type="button" class="px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#142042] text-dawnGold border border-dawnGold/30 transition">1080p HD</button>
+          <button id="btnRes720" type="button" class="px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition">720p Fast</button>
+        </div>
+
+        <!-- Edit / Paste MCQs (JSON) -->
+        <button id="btnOpenJsonDrawer" type="button" class="px-3 py-2 rounded-xl text-xs font-semibold bg-obsidian hover:bg-slate-800/90 text-slate-100 border border-slate-700/80 hover:border-dawnGold/45 transition flex items-center gap-1.5">
+          <svg class="w-3.5 h-3.5 text-dawnGold" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M10 20l4-16m4 4l4 4-4 4M6 16l-4-4 4-4"/></svg>
+          <span>Edit / Paste MCQs (JSON)</span>
+        </button>
+
+        <!-- Export Mode Selector + Render CTA -->
+        <div class="flex items-center gap-1.5">
+          <select id="selExportScope" aria-label="Export Scope" class="px-2.5 py-2 rounded-xl bg-[#050816] border border-slate-700/80 text-[11px] font-semibold text-slate-200 focus:outline-none focus:border-dawnGold">
+            <option value="full">Record Full Corridor</option>
+            <option value="single">Record Single Current MCQ</option>
+          </select>
+
+          <button id="btnExportVideo" type="button" class="btn-gold-cta px-3.5 py-2 rounded-xl text-midnight font-extrabold text-xs flex items-center gap-1.5 transition">
+            <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.4" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 10l4.553-2.276A1 1 0 0121 8.618v6.764a1 1 0 01-1.447.894L15 14M5 18h8a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+            <span>Render &amp; Export (.webm)</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== CENTERED 16:9 MASTER BROADCAST VIEWPORT ==================== -->
+  <main class="flex-1 w-full max-w-[1640px] mx-auto px-3 sm:px-5 py-3 flex flex-col justify-between gap-3">
+
+    <section class="w-full flex items-center justify-center">
+      <div class="stage-fit w-full relative aspect-video rounded-2xl overflow-hidden bg-midnight viewport-bezel select-none">
+        <!-- Visible 1920x1080 Master Compositor Canvas (3D Corridor + Crisp Broadcast UI) -->
+        <canvas id="masterCanvas" class="w-full h-full block cursor-grab active:cursor-grabbing"></canvas>
+
+        <!-- Unobtrusive Monitor Readout (Excluded from exported video) -->
+        <div class="pointer-events-none absolute bottom-3 left-3 flex items-center gap-2">
+          <span id="stageResBadge" class="px-2.5 py-0.5 rounded-md bg-midnight/75 backdrop-blur-md border border-slate-700/60 text-[10px] font-mono text-slate-300">
+            1920×1080 HYBRID COMPOSITOR • 20 MONOLITHS
+          </span>
+        </div>
+
+        <!-- Interactive 3D Orbit Reset Pill -->
+        <div class="absolute bottom-3 right-3 flex items-center gap-2">
+          <button id="btnResetOrbit" type="button" class="hidden px-2.5 py-1 rounded-lg bg-dawnGold/20 hover:bg-dawnGold/30 border border-dawnGold/50 text-[10px] font-mono font-bold text-dawnGold backdrop-blur-md transition">
+            Reset Camera Angle
+          </button>
+        </div>
+
+        <!-- Export Progress Modal Overlay -->
+        <div id="renderOverlay" class="hidden absolute inset-0 z-20 bg-[#040714]/88 backdrop-blur-md flex items-center justify-center p-4">
+          <div class="w-full max-w-md rounded-2xl bg-deepNavy border border-dawnGold/40 p-6 text-center shadow-2xl">
+            <div class="flex items-center justify-center gap-2.5 mb-1.5">
+              <span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-ping"></span>
+              <h3 id="renderTitle" class="font-extrabold text-base sm:text-lg text-white">Rendering Corridor Video...</h3>
+            </div>
+            <p id="renderSub" class="text-xs text-slate-400 mb-5">Capturing 60fps WebGL + 2D Broadcast Master to WebM</p>
+
+            <div class="w-full h-2.5 rounded-full bg-slate-800 border border-slate-700 overflow-hidden mb-2">
+              <div id="renderBar" class="h-full rounded-full bg-gradient-to-r from-amber-500 via-dawnGold to-emeraldGlow transition-all duration-75" style="width: 0%"></div>
+            </div>
+
+            <div class="flex items-center justify-between text-[11px] font-mono text-slate-300 mb-5">
+              <span id="renderPct" class="text-dawnGold font-bold">0%</span>
+              <span id="renderStationStat">Station 01 / 05</span>
+              <span id="renderEta">ETA: --s</span>
+            </div>
+
+            <button id="btnCancelExport" type="button" class="px-4 py-2 rounded-xl text-xs font-semibold bg-slate-800 hover:bg-red-950/75 text-slate-200 hover:text-red-300 border border-slate-700 hover:border-red-500/40 transition">
+              Cancel Render
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== STUDIO TRANSPORT, TIMELINE & LIVE SLIDERS ==================== -->
+    <section class="w-full rounded-2xl bg-[#090f24]/95 border border-slate-800/90 px-3.5 sm:px-5 py-3 shadow-2xl flex flex-col gap-3">
+
+      <!-- Global Multi-Station Timeline Scrubber with Station Markers -->
+      <div class="relative select-none pt-0.5">
+        <div id="timelineTooltip" class="hidden pointer-events-none absolute -top-8 -translate-x-1/2 px-2.5 py-1 rounded-lg bg-midnight border border-dawnGold/40 text-[10px] font-mono text-slate-100 whitespace-nowrap shadow-xl z-20">
+          Station 01 • Arrival • 00:00.0
+        </div>
+
+        <div id="timelineTrack" class="relative w-full h-4 rounded-full bg-slate-900/95 border border-slate-800 overflow-hidden cursor-pointer flex">
+          <!-- Dynamically segmented by Station + 5 Phases + End Lockup -->
+        </div>
+
+        <div id="timelinePlayhead" class="pointer-events-none absolute top-[-2px] bottom-[-2px] w-1 rounded-full bg-white shadow-[0_0_12px_rgba(245,185,66,0.95)] z-10" style="left: 0%">
+          <div class="w-3 h-3 rounded-full bg-dawnGold border-2 border-midnight -ml-[4px] -mt-[3px]"></div>
+        </div>
+      </div>
+
+      <!-- Controls Row -->
+      <div class="flex flex-col xl:flex-row items-stretch xl:items-center justify-between gap-3">
+
+        <!-- Left: Playback Transport + Phase Jumpers -->
+        <div class="flex flex-wrap items-center gap-2">
+          <button id="btnPlayPause" type="button" class="px-3.5 py-2 rounded-xl bg-ivory hover:bg-white text-midnight font-extrabold text-xs flex items-center gap-1.5 transition shadow min-w-[92px] justify-center">
+            <svg id="iconPause" class="w-3.5 h-3.5" fill="currentColor" viewBox="0 0 24 24"><path d="M6 5h4v14H6V5zm8 0h4v14h-4V5z"/></svg>
+            <svg id="iconPlay" class="w-3.5 h-3.5 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+            <span id="labelPlayPause">Pause</span>
+          </button>
+
+          <div class="inline-flex items-center rounded-xl bg-midnight border border-slate-800 p-0.5">
+            <button id="btnPrevStation" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Previous Station">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15 19l-7-7 7-7"/></svg>
+            </button>
+            <button id="btnRestart" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-dawnGold hover:bg-slate-800 transition" title="Restart Corridor">
+              <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15"/></svg>
+            </button>
+            <button id="btnNextStation" type="button" class="p-1.5 rounded-lg text-slate-300 hover:text-white hover:bg-slate-800 transition" title="Next Station">
+              <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M9 5l7 7-7 7"/></svg>
+            </button>
+          </div>
+
+          <div class="px-2.5 py-1.5 rounded-xl bg-midnight border border-slate-800 font-mono text-[11px] text-slate-300">
+            <span id="timeCurrent" class="text-dawnGold font-bold">00:00.0</span>
+            <span class="text-slate-600 mx-0.5">/</span>
+            <span id="timeTotal">01:27.5</span>
+          </div>
+
+          <div class="h-5 w-px bg-slate-800 hidden sm:block"></div>
+
+          <!-- Instant Phase Jumpers for Current Station -->
+          <div class="flex items-center gap-1 flex-wrap">
+            <button data-phase="arrive" class="phase-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0e1733] hover:bg-slate-800 text-sky-300 border border-slate-800 transition">Arrival</button>
+            <button data-phase="timer" class="phase-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0e1733] hover:bg-slate-800 text-amber-300 border border-slate-800 transition">Timer</button>
+            <button data-phase="reveal" class="phase-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0e1733] hover:bg-slate-800 text-emeraldGlow border border-slate-800 transition">Reveal</button>
+            <button data-phase="briefing" class="phase-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0e1733] hover:bg-slate-800 text-dawnGold border border-slate-800 transition">Briefing</button>
+            <button data-phase="glide" class="phase-btn px-2 py-1.5 rounded-lg text-[11px] font-semibold bg-[#0e1733] hover:bg-slate-800 text-indigo-300 border border-slate-800 transition">Glide</button>
+          </div>
+        </div>
+
+        <!-- Right: Live Pacing Sliders -->
+        <div class="flex flex-wrap items-center gap-2.5 xl:justify-end">
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-midnight border border-slate-800 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Timer</span>
+            <input id="sliderTimer" type="range" min="2" max="10" step="0.5" value="5" class="studio-slider w-16 sm:w-20" />
+            <span id="valTimer" class="font-mono font-bold text-dawnGold w-7 text-right">5.0s</span>
+          </label>
+
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-midnight border border-slate-800 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Explanation</span>
+            <input id="sliderExplain" type="range" min="3" max="15" step="0.5" value="7" class="studio-slider w-16 sm:w-20" />
+            <span id="valExplain" class="font-mono font-bold text-emeraldGlow w-8 text-right">7.0s</span>
+          </label>
+
+          <label class="flex items-center gap-2 px-2.5 py-1.5 rounded-xl bg-midnight border border-slate-800 text-[11px]">
+            <span class="text-slate-400 font-medium whitespace-nowrap">Glide Speed</span>
+            <input id="sliderGlide" type="range" min="0.8" max="2.5" step="0.1" value="1.5" class="studio-slider w-16 sm:w-20" />
+            <span id="valGlide" class="font-mono font-bold text-sky-300 w-7 text-right">1.5s</span>
+          </label>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <!-- ==================== ZERO-DAILY-CODING JSON BATCH MODAL DRAWER ==================== -->
+  <div id="drawerBackdrop" class="hidden fixed inset-0 z-40 bg-black/70 backdrop-blur-sm"></div>
+  <aside id="jsonDrawer" class="fixed top-0 right-0 z-50 h-full w-full max-w-2xl bg-[#070d20] border-l border-slate-800 shadow-2xl transform translate-x-full transition-transform duration-300 ease-out flex flex-col">
+    <!-- Header -->
+    <div class="px-5 py-4 border-b border-slate-800 bg-deepNavy flex items-center justify-between gap-3">
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="font-extrabold text-base text-white">Zero-Daily-Coding Corridor MCQ Editor</h2>
+          <span class="text-[10px] font-mono px-2 py-0.5 rounded-md bg-dawnGold/15 text-dawnGold border border-dawnGold/35">Up to 20 Stations</span>
+        </div>
+        <p class="text-xs text-slate-400 mt-0.5">Paste your daily JSON batch. All 20 monoliths &amp; category 3D sculptures update immediately.</p>
+      </div>
+      <button id="btnCloseDrawer" type="button" class="p-2 rounded-xl bg-slate-900 hover:bg-slate-800 text-slate-300 border border-slate-700/80 transition" aria-label="Close">
+        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2.2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12"/></svg>
+      </button>
+    </div>
+
+    <!-- Preset & AI Prompt Buttons -->
+    <div class="px-5 py-3 border-b border-slate-800/80 bg-[#060b1c] flex flex-wrap items-center gap-2">
+      <button id="btnLoadDemo5" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-slate-900 hover:bg-slate-800 text-slate-200 border border-slate-700/80 transition">
+        Load 5-MCQ Demo
+      </button>
+      <button id="btnLoadDemo20" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-emeraldCore/15 hover:bg-emeraldCore/25 text-emeraldGlow border border-emeraldCore/40 transition flex items-center gap-1.5">
+        <span class="w-1.5 h-1.5 rounded-full bg-emeraldGlow"></span>
+        <span>Load Full 20-MCQ Corridor Demo</span>
+      </button>
+      <button id="btnCopyPrompt" type="button" class="px-3 py-1.5 rounded-lg text-xs font-semibold bg-dawnGold/15 hover:bg-dawnGold/25 text-dawnGold border border-dawnGold/35 transition flex items-center gap-1.5">
+        <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8 16H6a2 2 0 01-2-2V6a2 2 0 012-2h8a2 2 0 012 2v2m-6 12h8a2 2 0 002-2v-8a2 2 0 00-2-2h-8a2 2 0 00-2 2v8a2 2 0 002 2z"/></svg>
+        <span>Copy AI Prompt</span>
+      </button>
+    </div>
+
+    <!-- Validation Bar -->
+    <div class="px-5 py-2.5 border-b border-slate-800/70 bg-[#081026] flex flex-wrap items-center justify-between gap-2">
+      <div id="jsonStatusBadge" class="flex items-center gap-2 text-xs font-mono text-emeraldGlow">
+        <span class="w-2 h-2 rounded-full bg-emeraldGlow"></span>
+        <span>Valid JSON • 5 MCQs loaded</span>
+      </div>
+      <span class="text-[10px] font-mono text-slate-500">Categories: ECONOMY • SCIENCE &amp; SPACE • POLITY • ENVIRONMENT • DEFENCE • NATIONAL • INTERNATIONAL</span>
+    </div>
+
+    <!-- Textarea -->
+    <div class="flex-1 p-4 overflow-hidden flex flex-col">
+      <textarea id="jsonTextarea" spellcheck="false" class="w-full h-full flex-1 p-4 rounded-xl bg-[#040712] border border-slate-800 focus:border-dawnGold/60 focus:outline-none font-mono text-xs leading-relaxed text-slate-200 resize-none thin-scroll"></textarea>
+    </div>
+
+    <!-- Footer -->
+    <div class="px-5 py-3.5 border-t border-slate-800 bg-deepNavy flex items-center justify-between gap-3">
+      <span class="text-[11px] text-slate-400">Tip: Supports 1 to 20 MCQs. Use <code class="text-dawnGold">\n1. ...</code> for UPSC multi-statement formatting.</span>
+      <button id="btnApplyJson" type="button" class="btn-gold-cta px-5 py-2.5 rounded-xl text-midnight font-extrabold text-xs transition shrink-0">
+        Apply to Corridor
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== TOAST NOTIFICATIONS ==================== -->
+  <div id="toastStack" class="fixed bottom-5 right-5 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- ==================== CORRIDOR ENGINE JAVASCRIPT ==================== -->
+  <script>
+    (function () {
+      'use strict';
+
+      /* =====================================================================
+       * 1. AUTHENTIC INDIAN COMPETITIVE EXAM DATASETS (5-MCQ & FULL 20-MCQ)
+       * ===================================================================== */
+      const FULL_20_MCQS = [
+        {
+          category: 'ECONOMY',
+          question: "Under India's Flexible Inflation Targeting (FIT) framework, what is the statutory CPI inflation target and tolerance band mandated for the Reserve Bank of India?",
+          options: [
+            '2% ± 1% (1% to 3%)',
+            '4% ± 2% (2% to 6%)',
+            '5% ± 2% (3% to 7%)',
+            '3.5% ± 1.5% (2% to 5%)'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Section 45ZA of the amended RBI Act, 1934 mandates the Central Government to notify the inflation target every 5 years in consultation with RBI.',
+            'The 6-member Monetary Policy Committee (MPC), chaired by the RBI Governor, calibrates the Policy Repo Rate to anchor headline CPI near 4%.',
+            'Breaching the 2%–6% band for three consecutive quarters requires RBI to submit a formal accountability report explaining remedial steps.'
+          ],
+          examKeyStat: '4% ± 2% CPI',
+          examKeyDetail: 'Section 45ZA, RBI Act 1934 • 6-Member MPC (3 RBI + 3 Govt)',
+          tags: ['RBI Act 1934', 'MPC', 'Urjit Patel Panel']
+        },
+        {
+          category: 'SCIENCE & SPACE',
+          question: "Consider the following statements regarding India's Gaganyaan Human Spaceflight Mission:\n1. It employs the Human-Rated LVM3 (HLVM3) launch vehicle fitted with a Crew Escape System.\n2. It targets a 3-member crew orbit at 36,000 km Geostationary altitude for 3 days.\n3. 'Vyommitra' is ISRO's half-humanoid robot built for uncrewed validation flights.\nWhich of the statements given above are correct?",
+          options: [
+            '1 and 2 only',
+            '2 and 3 only',
+            '1 and 3 only',
+            '1, 2 and 3'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'Statement 1 is correct: HLVM3 upgrades the heavy-lift LVM3 rocket to human-safety standards with a quick-acting Crew Escape System (CES).',
+            'Statement 2 is incorrect: Gaganyaan places astronauts into a 400 km Low Earth Orbit (LEO) for 3 days—not 36,000 km Geostationary Orbit.',
+            'Statement 3 is correct: Vyommitra monitors module parameters and life-support systems aboard uncrewed test missions prior to crewed flight.'
+          ],
+          examKeyStat: '400 km LEO',
+          examKeyDetail: 'HLVM3 Launcher • 3-Member Crew • Arabian Sea / Bay Recovery',
+          tags: ['ISRO', 'Gaganyaan', 'Vyommitra']
+        },
+        {
+          category: 'POLITY',
+          question: 'Which Constitutional Amendment introduced the Ninth Schedule, and which landmark Supreme Court judgment held that laws placed in it after April 24, 1973 are open to judicial review?',
+          options: [
+            '1st Amendment (1951) & I.R. Coelho Case (2007)',
+            '42nd Amendment (1976) & Minerva Mills Case (1980)',
+            '1st Amendment (1951) & Golaknath Case (1967)',
+            '44th Amendment (1978) & S.R. Bommai Case (1994)'
+          ],
+          correctIndex: 0,
+          explanationPoints: [
+            'The 1st Constitutional Amendment Act (1951) inserted Article 31B and the Ninth Schedule to protect agrarian and zamindari abolition laws.',
+            'In I.R. Coelho v. State of Tamil Nadu (2007), a 9-judge Supreme Court bench held that Ninth Schedule laws cannot violate the Basic Structure.',
+            'April 24, 1973 is the cut-off date because the historic Kesavananda Bharati judgment established the Basic Structure Doctrine on that exact day.'
+          ],
+          examKeyStat: 'April 24, 1973',
+          examKeyDetail: 'Article 31B • 1st Amendment (1951) • 9-Judge I.R. Coelho Bench',
+          tags: ['Article 31B', 'Basic Structure', '9th Schedule']
+        },
+        {
+          category: 'ENVIRONMENT',
+          question: 'Which Indian wetland was designated as the very first Ramsar Wetland of International Importance in India (1981) alongside Keoladeo National Park, and was later removed from the Montreux Record?',
+          options: [
+            'Loktak Lake, Manipur',
+            'Chilika Lake, Odisha',
+            'Wular Lake, Jammu & Kashmir',
+            'Vembanad-Kol Wetland, Kerala'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            "Chilika Lake in Odisha is Asia's largest brackish water lagoon and became India's first Ramsar site in October 1981 alongside Keoladeo.",
+            'It hosts the largest wintering ground for migratory birds along the Central Asian Flyway and supports the endangered Irrawaddy Dolphin.',
+            'Successful hydrological restoration by the Chilika Development Authority led to its removal from the Montreux Record in 2002.'
+          ],
+          examKeyStat: 'Chilika • 1981',
+          examKeyDetail: 'Removed from Montreux Record (2002) • Irrawaddy Dolphin Habitat',
+          tags: ['Ramsar Site', 'Odisha GK', 'Montreux Record']
+        },
+        {
+          category: 'DEFENCE',
+          question: "India's indigenous 'Mission Divyastra' successfully flight-tested Multiple Independently Targetable Re-entry Vehicle (MIRV) technology aboard which strategic missile system?",
+          options: [
+            'Agni-IV Ballistic Missile',
+            'Prithvi-II Tactical Missile',
+            'Agni-V Ballistic Missile',
+            'BrahMos-NG Cruise Missile'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'Launched from Dr. APJ Abdul Kalam Island (Odisha), Mission Divyastra validated indigenous MIRV payloads on the 5,000+ km range Agni-V.',
+            'MIRV enables a single missile to deploy multiple warheads independently onto widely separated targets with high precision.',
+            'This breakthrough places India among a select group of nations alongside the US, Russia, China, France, and the UK with MIRV capability.'
+          ],
+          examKeyStat: '5,000+ km MIRV',
+          examKeyDetail: 'DRDO • Dr. APJ Abdul Kalam Island, Odisha • 3-Stage Solid Fuel',
+          tags: ['DRDO', 'Agni-V', 'Mission Divyastra']
+        },
+        {
+          category: 'ECONOMY',
+          question: 'Who chairs the Sixteenth Finance Commission of India, constituted under Article 280 of the Constitution for the five-year award period beginning April 1, 2026?',
+          options: [
+            'N.K. Singh',
+            'Dr. Arvind Panagariya',
+            'Dr. Y.V. Reddy',
+            'Raghuram Rajan'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Dr. Arvind Panagariya, former Vice-Chairman of NITI Aayog, was appointed Chairman of the 16th Finance Commission under Article 280.',
+            'The Commission recommends vertical and horizontal devolution of net tax proceeds between the Union and States for FY 2026–27 to 2030–31.',
+            'It also reviews the financing arrangements for Disaster Management initiatives under the Disaster Management Act, 2005.'
+          ],
+          examKeyStat: 'Article 280',
+          examKeyDetail: '16th Finance Commission • Award Period 2026–2031 • Quasi-Judicial Body',
+          tags: ['Article 280', 'Tax Devolution', '16th FC']
+        },
+        {
+          category: 'SCIENCE & SPACE',
+          question: "At which specific gravitational equilibrium point in the Sun-Earth system is ISRO's Aditya-L1 solar observatory stationed to maintain an uninterrupted view of the Sun?",
+          options: [
+            'Lagrange Point L2 (~1.5 million km behind Earth)',
+            'Lagrange Point L1 (~1.5 million km toward the Sun)',
+            'Geosynchronous Transfer Orbit (35,786 km)',
+            'Lagrange Point L4 (60° ahead of Earth)'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Aditya-L1 orbits a Halo Orbit around Lagrange Point L1, roughly 1.5 million km from Earth along the Sun-Earth line.',
+            'Being at L1 allows continuous solar observation without eclipses or occultations, vital for real-time space weather forecasting.',
+            'It carries 7 indigenous payloads—led by VELC (Visible Emission Line Coronagraph)—to study the solar corona and coronal mass ejections.'
+          ],
+          examKeyStat: '1.5 Million km',
+          examKeyDetail: 'Halo Orbit at L1 • 7 Payloads (VELC, SUIT) • PSLV-C57 Launch',
+          tags: ['Aditya-L1', 'Solar Corona', 'PSLV-C57']
+        },
+        {
+          category: 'POLITY',
+          question: 'Which Constitutional Amendment Act—popularly called the Nari Shakti Vandan Adhiniyam—reserves one-third of all seats for women in the Lok Sabha and State Legislative Assemblies?',
+          options: [
+            '104th Constitutional Amendment Act',
+            '105th Constitutional Amendment Act',
+            '106th Constitutional Amendment Act',
+            '103rd Constitutional Amendment Act'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'The 106th Constitutional Amendment Act (2023) inserts Articles 330A and 332A providing 33% reservation for women in Lok Sabha and State Assemblies.',
+            'The reservation also applies proportionally within seats already reserved for Scheduled Castes (SC) and Scheduled Tribes (ST).',
+            'Implementation is linked to the first Census and subsequent Delimitation exercise conducted after the Act came into force, initially for 15 years.'
+          ],
+          examKeyStat: '106th Amendment',
+          examKeyDetail: 'Articles 330A & 332A • 33% Quota • Post-Delimitation Rollout',
+          tags: ['106th CAA', 'Article 330A', 'Women Quota']
+        },
+        {
+          category: 'INTERNATIONAL',
+          question: 'Which regional bloc formally became a permanent full member of the G20 during India’s New Delhi G20 Presidency, expanding the group’s representation of the Global South?',
+          options: [
+            'ASEAN (Association of Southeast Asian Nations)',
+            'African Union (AU)',
+            'Mercosur Trade Bloc',
+            'Gulf Cooperation Council (GCC)'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'The 55-nation African Union was inducted as a permanent member of the G20 at the New Delhi Summit, on par with the European Union.',
+            'Headquartered in Addis Ababa (Ethiopia), AU admission gives Africa’s 1.4 billion citizens a direct institutional voice in global economic governance.',
+            'The New Delhi Leaders’ Declaration also unveiled the India–Middle East–Europe Economic Corridor (IMEC) and the Global Biofuels Alliance.'
+          ],
+          examKeyStat: '55-Nation AU',
+          examKeyDetail: 'HQ: Addis Ababa • Permanent G20 Member • New Delhi Declaration',
+          tags: ['G20 Summit', 'African Union', 'Global South']
+        },
+        {
+          category: 'ENVIRONMENT',
+          question: 'Under Project Cheetah, where were African Cheetahs from Namibia and South Africa first reintroduced into the wild in India to revive grassland ecology?',
+          options: [
+            'Banni Grasslands Reserve, Gujarat',
+            'Kuno National Park, Madhya Pradesh',
+            'Tal Chhapar Sanctuary, Rajasthan',
+            'Similipal Tiger Reserve, Odisha'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Kuno National Park in Sheopur district (Madhya Pradesh) hosted the world’s first intercontinental translocation of a large wild carnivore.',
+            'Asiatic Cheetahs were declared extinct in India in 1952; reintroducing Cheetahs aims to restore open savanna and grassland ecosystems.',
+            'Gandhi Sagar Wildlife Sanctuary in Madhya Pradesh has been developed as a second home to build a viable metapopulation.'
+          ],
+          examKeyStat: 'Kuno NP (MP)',
+          examKeyDetail: 'Extinct in India: 1952 • NTCA Oversight • Second Site: Gandhi Sagar',
+          tags: ['Project Cheetah', 'NTCA', 'Grasslands']
+        },
+        {
+          category: 'NATIONAL',
+          question: 'Which state hosts the historic Similipal Biosphere Reserve—famous globally as the only natural habitat of rare melanistic (pseudo-melanistic) Royal Bengal Tigers?',
+          options: [
+            'West Bengal',
+            'Odisha',
+            'Assam',
+            'Chhattisgarh'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Located in Mayurbhanj district of Odisha, Similipal became part of the UNESCO World Network of Biosphere Reserves in 2009.',
+            'Its unique genetic isolation has resulted in pseudo-melanistic tigers with broad, fused black stripes—found nowhere else in the wild.',
+            'Odisha also announced the world’s first Melanistic Tiger Safari near Baripada on the periphery of Similipal to promote conservation tourism.'
+          ],
+          examKeyStat: 'Mayurbhanj, Odisha',
+          examKeyDetail: 'UNESCO Biosphere (2009) • Unique Melanistic Tiger Gene Pool',
+          tags: ['Similipal', 'UNESCO MAB', 'Odisha Wildlife']
+        },
+        {
+          category: 'DEFENCE',
+          question: "Consider the following statements about India's indigenous INS Vikrant (IAC-1):\n1. It is India's first indigenously designed and built aircraft carrier.\n2. It was constructed by Cochin Shipyard Limited using indigenous warship-grade steel.\n3. It operates a nuclear-powered propulsion plant.\nWhich of the statements given above are correct?",
+          options: [
+            '1 and 2 only',
+            '2 and 3 only',
+            '1 and 3 only',
+            '1, 2 and 3'
+          ],
+          correctIndex: 0,
+          explanationPoints: [
+            'Statement 1 is correct: Designed by the Warship Design Bureau, INS Vikrant made India one of the few nations capable of building aircraft carriers.',
+            'Statement 2 is correct: Built by Cochin Shipyard Limited (CSL) with ~76% indigenous content, including DMR-249A steel jointly made with SAIL & DRDO.',
+            'Statement 3 is incorrect: INS Vikrant is conventionally powered by four General Electric LM2500 gas turbines—not nuclear propulsion.'
+          ],
+          examKeyStat: '45,000 Tonnes',
+          examKeyDetail: 'Cochin Shipyard Ltd • STOBAR Ski-Jump Deck • 4x LM2500 Gas Turbines',
+          tags: ['Indian Navy', 'INS Vikrant', 'Atmanirbhar']
+        },
+        {
+          category: 'ECONOMY',
+          question: 'Which institution develops, owns, and operates India’s Unified Payments Interface (UPI), now expanding globally across France, Singapore, UAE, Sri Lanka, and Mauritius?',
+          options: [
+            'Reserve Bank Innovation Hub (RBIH)',
+            'National Payments Corporation of India (NPCI)',
+            'Securities and Exchange Board of India (SEBI)',
+            'NITI Aayog Digital Division'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'NPCI is a not-for-profit umbrella organisation set up by RBI and Indian Banks’ Association (IBA) under the Payment and Settlement Systems Act, 2007.',
+            'Through its international arm NIPL, UPI now links with Singapore’s PayNow and enables QR merchant payments across Europe and the Middle East.',
+            'UPI accounts for over 80% of India’s retail digital payment volume, powering real-time instant bank-to-bank settlement 24×7.'
+          ],
+          examKeyStat: 'NPCI • PSS Act 2007',
+          examKeyDetail: 'Joint Initiative of RBI & IBA • NIPL Global Expansion Arm',
+          tags: ['UPI Global', 'NPCI', 'Digital Public Infra']
+        },
+        {
+          category: 'SCIENCE & SPACE',
+          question: 'India’s National Quantum Mission (NQM), approved with an outlay of ₹6,003 crore (2023–2031), targets developing intermediate-scale quantum computers with how many physical qubits?',
+          options: [
+            '5 to 10 qubits',
+            '50 to 1,000 qubits',
+            '10,000 to 50,000 qubits',
+            '1 million qubits'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Implemented by the Department of Science & Technology (DST), NQM aims to build 50–1,000 physical qubit quantum computers over 8 years.',
+            'It establishes four Thematic Hubs (T-Hubs) in Quantum Computing, Quantum Communication, Quantum Sensing, and Quantum Materials.',
+            'The mission also targets 2,000 km satellite-based secure quantum key distribution (QKD) across India.'
+          ],
+          examKeyStat: '₹6,003 Cr • 2023–31',
+          examKeyDetail: 'Department of Science & Technology • 4 Thematic Hubs • 2,000 km QKD',
+          tags: ['Quantum Tech', 'DST India', 'Qubits']
+        },
+        {
+          category: 'POLITY',
+          question: 'Under Article 324 of the Constitution, who constitutes the three-member Selection Committee that recommends appointments to the Election Commission of India under the 2023 Act?',
+          options: [
+            'Prime Minister, Chief Justice of India, and Leader of Opposition',
+            'Prime Minister, a Union Cabinet Minister nominated by PM, and Leader of Opposition in Lok Sabha',
+            'President of India, Speaker of Lok Sabha, and Rajya Sabha Chairman',
+            'Prime Minister, Home Minister, and Chief Election Commissioner'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'The Chief Election Commissioner and Other Election Commissioners Act, 2023 establishes a 3-member Selection Committee headed by the PM.',
+            'Its other two members are a Union Cabinet Minister nominated by the PM and the Leader of Opposition (or leader of the largest opposition party) in Lok Sabha.',
+            'A Search Committee headed by the Law Minister shortlists five names for consideration; tenure remains 6 years or up to age 65.'
+          ],
+          examKeyStat: 'Article 324 • 2023 Act',
+          examKeyDetail: 'Tenure: 6 Years or Age 65 • Appointed by President of India',
+          tags: ['ECI', 'Article 324', 'Constitutional Body']
+        },
+        {
+          category: 'INTERNATIONAL',
+          question: 'The India–Middle East–Europe Economic Corridor (IMEC) comprises an Eastern Corridor linking India to the Arabian Gulf and a Northern Corridor linking the Gulf to Europe via which key Mediterranean port?',
+          options: [
+            'Port of Alexandria, Egypt',
+            'Port of Haifa, Israel',
+            'Port of Chabahar, Iran',
+            'Port of Rotterdam, Netherlands'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'IMEC integrates maritime shipping lanes, high-speed rail networks, clean hydrogen pipelines, and subsea digital optical fibre cables.',
+            'Goods ship from Indian west-coast ports (Mundra/JNPT) to UAE ports, cross Saudi Arabia and Jordan by rail, and reach Europe via Haifa & Piraeus.',
+            'Signatories include India, USA, Saudi Arabia, UAE, France, Germany, Italy, and the European Union.'
+          ],
+          examKeyStat: 'East + North Rail-Sea',
+          examKeyDetail: 'India → UAE → Saudi → Jordan → Haifa → Europe • Clean H2 & Fibre',
+          tags: ['IMEC', 'Geopolitics', 'Connectivity']
+        },
+        {
+          category: 'NATIONAL',
+          question: 'India’s PM-Surya Ghar: Muft Bijli Yojana aims to install rooftop solar systems in 1 crore households, providing up to how many units of free electricity per month?',
+          options: [
+            '100 units per month',
+            '200 units per month',
+            '300 units per month',
+            '500 units per month'
+          ],
+          correctIndex: 2,
+          explanationPoints: [
+            'Backed by a ₹75,021 crore central outlay, PM-Surya Ghar provides direct DBT capital subsidies up to ₹78,000 for 3 kW residential rooftop systems.',
+            'Beneficiary families receive up to 300 units of free electricity monthly and can sell surplus power back to DISCOMs via net metering.',
+            'The scheme accelerates India’s Panchamrit target of achieving 500 GW non-fossil electricity capacity by 2030.'
+          ],
+          examKeyStat: '300 Units • 1 Cr Homes',
+          examKeyDetail: '₹75,021 Cr Outlay • Up to ₹78,000 Subsidy • MNRE Flagship',
+          tags: ['Rooftop Solar', 'MNRE', 'Panchamrit']
+        },
+        {
+          category: 'ENVIRONMENT',
+          question: 'The International Big Cat Alliance (IBCA), launched by India to conserve seven major big cat species worldwide, covers all of the following EXCEPT:',
+          options: [
+            'Snow Leopard & Clouded Leopard',
+            'Jaguar & Puma',
+            'Tiger, Lion & Cheetah',
+            'Eurasian Lynx & Caracal'
+          ],
+          correctIndex: 3,
+          explanationPoints: [
+            'IBCA unites 96+ range countries to protect seven iconic big cats: Tiger, Lion, Leopard, Snow Leopard, Puma, Jaguar, and Cheetah.',
+            'India is home to 5 of these 7 big cats (all except Jaguar and Puma, which are native to the Americas).',
+            'Headquartered in India with ₹150 crore initial support, IBCA operates as a treaty-based intergovernmental conservation alliance.'
+          ],
+          examKeyStat: '7 Big Cats • India HQ',
+          examKeyDetail: 'Tiger, Lion, Leopard, Snow Leopard, Cheetah, Jaguar, Puma',
+          tags: ['IBCA', 'Wildlife Conservation', 'Biodiversity']
+        },
+        {
+          category: 'DEFENCE',
+          question: "India's Project-75 (India) / Kalvari-class submarines built at Mazagon Dock Shipbuilders Limited (MDL) feature which advanced propulsion technology for prolonged underwater endurance?",
+          options: [
+            'Magnetohydrodynamic Drive (MHD)',
+            'Air-Independent Propulsion (AIP)',
+            'Nuclear Pressurized Water Reactor',
+            'Solid-State Lithium Ion Thruster'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Air-Independent Propulsion (AIP) allows conventional diesel-electric submarines to stay submerged for weeks without surfacing to snorkel for oxygen.',
+            'DRDO’s Naval Materials Research Laboratory (NMRL) developed an indigenous Phosphoric Acid Fuel Cell (PAFC) AIP module for retrofitting Kalvari-class boats.',
+            'Longer submerged stealth significantly boosts India’s sea-denial deterrence across the Indian Ocean Region (IOR).'
+          ],
+          examKeyStat: 'DRDO Fuel-Cell AIP',
+          examKeyDetail: 'Mazagon Dock (MDL) • 6 Kalvari-Class Boats • Stealth Endurance',
+          tags: ['Project-75', 'DRDO AIP', 'Indian Ocean']
+        },
+        {
+          category: 'NATIONAL',
+          question: 'Which architectural marvel in Odisha—celebrated as a UNESCO World Heritage Site since 1984—was designed as a colossal 12-pair wheeled stone chariot dedicated to Surya, the Sun God?',
+          options: [
+            'Lingaraja Temple, Bhubaneswar',
+            'Konark Sun Temple, Puri District',
+            'Mukteswara Temple, Bhubaneswar',
+            'Rajarani Temple, Bhubaneswar'
+          ],
+          correctIndex: 1,
+          explanationPoints: [
+            'Built in the 13th century CE by King Narasimhadeva I of the Eastern Ganga Dynasty, Konark exemplifies the zenith of Kalinga Temple Architecture.',
+            'Its 24 intricately carved stone wheels act as accurate sundials measuring time down to the minute using shadow angles.',
+            'The Konark Chakra motif also graced the main backdrop welcoming global leaders at India’s G20 Summit in New Delhi.'
+          ],
+          examKeyStat: '13th Century • UNESCO',
+          examKeyDetail: 'King Narasimhadeva I • Eastern Ganga Dynasty • 24 Sundial Wheels',
+          tags: ['Kalinga Art', 'UNESCO Heritage', 'Konark Chakra']
+        }
+      ];
+
+      const DEMO_5_MCQS = FULL_20_MCQS.slice(0, 5);
+
+      const AI_PROMPT_TEXT = `Convert the following daily Current Affairs news into a clean JSON array for SwayamPrep — 20-Station Corridor 3D MCQ Studio.
+
+Return ONLY valid JSON (no markdown explanation) matching this exact schema (up to 20 MCQs):
+[
+  {
+    "category": "ECONOMY",
+    "question": "Crisp exam-grade question. For UPSC multi-statement questions use \\n1. ... \\n2. ... \\n3. ...",
+    "options": ["Option A", "Option B", "Option C", "Option D"],
+    "correctIndex": 1,
+    "explanationPoints": [
+      "Point 1: Direct factual core explanation (16-24 words).",
+      "Point 2: Policy, constitutional, or scientific context (16-24 words).",
+      "Point 3: High-yield exam takeaway or nuance (16-24 words)."
+    ],
+    "examKeyStat": "2-4 word bold stat (e.g. Article 280 / 400 km LEO)",
+    "examKeyDetail": "1-line static GK hook (Act, Committee, Year, HQ)",
+    "tags": ["Tag 1", "Tag 2", "Tag 3"]
+  }
+]
+
+Supported 3D Sculpture Categories: ECONOMY, SCIENCE & SPACE, POLITY, ENVIRONMENT, DEFENCE, NATIONAL, INTERNATIONAL.`;
+
+      /* =====================================================================
+       * 2. DETERMINISTIC TIMING & STUDIO STATE
+       * ===================================================================== */
+      const TOTAL_CORRIDOR_MONOLITHS = 20;
+      const PHASE_ARRIVE_SEC = 1.4;
+      const PHASE_REVEAL_SEC = 2.0;
+      const END_LOCKUP_SEC = 3.0;
+
+      const state = {
+        mcqs: JSON.parse(JSON.stringify(DEMO_5_MCQS)),
+        timerSec: 5.0,
+        explainSec: 7.0,
+        glideSec: 1.5,
+        resolution: 1080, // 1080 or 720
+        playing: true,
+        globalTime: 0,
+        lastPerf: null,
+        sfxEnabled: true,
+        isExporting: false,
+        cancelExport: false,
+        hasWebGL: false,
+        // Interactive camera drag offset for live inspection
+        orbitYaw: 0,
+        orbitPitch: 0,
+        isDragging: false,
+        dragX: 0,
+        dragY: 0,
+        // Audio deduplication key
+        lastCueKey: ''
+      };
+
+      function getStationDuration() {
+        return PHASE_ARRIVE_SEC + state.timerSec + PHASE_REVEAL_SEC + state.explainSec + state.glideSec;
+      }
+
+      function getTotalDuration() {
+        return state.mcqs.length * getStationDuration() + END_LOCKUP_SEC;
+      }
+
+      function getPhaseBounds() {
+        const t1 = PHASE_ARRIVE_SEC;
+        const t2 = t1 + state.timerSec;
+        const t3 = t2 + PHASE_REVEAL_SEC;
+        const t4 = t3 + state.explainSec;
+        const t5 = t4 + state.glideSec;
+        return { t1, t2, t3, t4, t5 };
+      }
+
+      /**
+       * Pure deterministic function mapping `globalTime` (seconds) to exact station,
+       * phase, phase progress, and end-lockup state.
+       */
+      function getTimelineSlice(globalTime) {
+        const stationDur = getStationDuration();
+        const stationsTotalDur = state.mcqs.length * stationDur;
+        const totalDur = stationsTotalDur + END_LOCKUP_SEC;
+        const clampedT = clamp(globalTime, 0, Math.max(0.001, totalDur - 0.0001));
+
+        if (clampedT >= stationsTotalDur) {
+          const endT = clampedT - stationsTotalDur;
+          return {
+            isEndLockup: true,
+            stationIndex: state.mcqs.length - 1,
+            mcq: state.mcqs[state.mcqs.length - 1],
+            localTime: endT,
+            stationDur,
+            phase: 'end',
+            phaseIndex: 5,
+            phaseTime: endT,
+            phaseDur: END_LOCKUP_SEC,
+            phaseProgress: clamp(endT / END_LOCKUP_SEC, 0, 1)
+          };
+        }
+
+        const stationIndex = Math.min(state.mcqs.length - 1, Math.floor(clampedT / stationDur));
+        const localTime = clampedT - stationIndex * stationDur;
+        const b = getPhaseBounds();
+
+        let phase = 'arrive', phaseIndex = 0, phaseTime = localTime, phaseDur = PHASE_ARRIVE_SEC;
+        if (localTime < b.t1) {
+          phase = 'arrive'; phaseIndex = 0; phaseTime = localTime; phaseDur = PHASE_ARRIVE_SEC;
+        } else if (localTime < b.t2) {
+          phase = 'timer'; phaseIndex = 1; phaseTime = localTime - b.t1; phaseDur = state.timerSec;
+        } else if (localTime < b.t3) {
+          phase = 'reveal'; phaseIndex = 2; phaseTime = localTime - b.t2; phaseDur = PHASE_REVEAL_SEC;
+        } else if (localTime < b.t4) {
+          phase = 'briefing'; phaseIndex = 3; phaseTime = localTime - b.t3; phaseDur = state.explainSec;
+        } else {
+          phase = 'glide'; phaseIndex = 4; phaseTime = localTime - b.t4; phaseDur = state.glideSec;
+        }
+
+        return {
+          isEndLockup: false,
+          stationIndex,
+          mcq: state.mcqs[stationIndex],
+          localTime,
+          stationDur,
+          bounds: b,
+          phase,
+          phaseIndex,
+          phaseTime,
+          phaseDur,
+          phaseProgress: clamp(phaseTime / Math.max(0.001, phaseDur), 0, 1)
+        };
+      }
+
+      /* =====================================================================
+       * 3. MATH, SPRING PHYSICS & HELPER UTILITIES
+       * ===================================================================== */
+      const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+      const lerp = (a, b, u) => a + (b - a) * u;
+      const invLerp = (a, b, v) => clamp((v - a) / (b - a), 0, 1);
+      const smoothstep = (a, b, v) => {
+        const x = invLerp(a, b, v);
+        return x * x * (3 - 2 * x);
+      };
+      const easeOutCubic = (x) => 1 - Math.pow(1 - clamp(x, 0, 1), 3);
+      const easeOutExpo = (x) => {
+        const c = clamp(x, 0, 1);
+        return c === 1 ? 1 : 1 - Math.pow(2, -10 * c);
+      };
+      const easeInOutQuart = (x) => {
+        const c = clamp(x, 0, 1);
+        return c < 0.5 ? 8 * c * c * c * c : 1 - Math.pow(-2 * c + 2, 4) / 2;
+      };
+      const easeInOutSine = (x) => -(Math.cos(Math.PI * clamp(x, 0, 1)) - 1) / 2;
+
+      /**
+       * Damped harmonic spring curve (fast energetic launch, silky cushioned settle).
+       */
+      function springOut(x, damping = 6.0, freq = 7.2) {
+        const c = clamp(x, 0, 1);
+        if (c <= 0) return 0;
+        if (c >= 1) return 1;
+        const val = 1 - Math.exp(-damping * c) * Math.cos(freq * c);
+        const end = 1 - Math.exp(-damping) * Math.cos(freq);
+        return val / end;
+      }
+
+      function formatTimecode(sec) {
+        const s = Math.max(0, sec);
+        const m = Math.floor(s / 60);
+        const r = s - m * 60;
+        return `${String(m).padStart(2, '0')}:${r.toFixed(1).padStart(4, '0')}`;
+      }
+
+      function showToast(msg, type = 'info') {
+        const stack = document.getElementById('toastStack');
+        const el = document.createElement('div');
+        const style = type === 'success'
+          ? 'border-emeraldCore/55 text-emerald-200 bg-[#061816]/95'
+          : type === 'error'
+          ? 'border-red-500/55 text-red-200 bg-[#1c0910]/95'
+          : 'border-dawnGold/45 text-amber-100 bg-deepNavy/95';
+        el.className = `pointer-events-auto px-4 py-2.5 rounded-xl backdrop-blur-xl border ${style} text-xs font-semibold shadow-2xl transition-all duration-300 translate-y-2 opacity-0`;
+        el.textContent = msg;
+        stack.appendChild(el);
+        requestAnimationFrame(() => el.classList.remove('translate-y-2', 'opacity-0'));
+        setTimeout(() => {
+          el.classList.add('opacity-0', 'translate-y-2');
+          setTimeout(() => el.remove(), 300);
+        }, 3500);
+      }
+
+      function copyToClipboard(text) {
+        const ta = document.createElement('textarea');
+        ta.value = text;
+        ta.style.position = 'fixed';
+        ta.style.opacity = '0';
+        document.body.appendChild(ta);
+        ta.focus();
+        ta.select();
+        let ok = false;
+        try { ok = document.execCommand('copy'); } catch (_) { ok = false; }
+        ta.remove();
+        return ok;
+      }
+
+      function getCategoryMeta(catStr) {
+        const s = String(catStr || 'NATIONAL').toUpperCase();
+        if (s.includes('ECON') || s.includes('FIN') || s.includes('RBI') || s.includes('BUDGET')) {
+          return { key: 'economy', label: s, accent: '#f5b942', glowHex: 0xf5b942 };
+        }
+        if (s.includes('SPACE') || s.includes('SCIEN') || s.includes('TECH') || s.includes('ISRO') || s.includes('QUANTUM')) {
+          return { key: 'space', label: s, accent: '#38bdf8', glowHex: 0x38bdf8 };
+        }
+        if (s.includes('POLIT') || s.includes('CONST') || s.includes('LAW') || s.includes('GOV')) {
+          return { key: 'polity', label: s, accent: '#fbbf24', glowHex: 0xfbbf24 };
+        }
+        if (s.includes('ENVIR') || s.includes('ECO') || s.includes('CLIM') || s.includes('WILD')) {
+          return { key: 'environment', label: s, accent: '#34d399', glowHex: 0x34d399 };
+        }
+        if (s.includes('DEFEN') || s.includes('MILIT') || s.includes('SECUR') || s.includes('NAVY')) {
+          return { key: 'defence', label: s, accent: '#fb923c', glowHex: 0xfb923c };
+        }
+        return { key: 'global', label: s, accent: '#a78bfa', glowHex: 0xa78bfa };
+      }
+
+      /* =====================================================================
+       * 4. SWAYAMPREP VECTOR LOGO (OPEN-BOOK V-WING + S-RIBBON + RISING SUN)
+       * ===================================================================== */
+      function getHeaderLogoSVG() {
+        return `<svg xmlns="http://www.w3.org/2000/svg" width="26" height="26" viewBox="0 0 200 200" fill="none">
+          <defs>
+            <linearGradient id="spCorGold" x1="30" y1="170" x2="170" y2="30" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#d97706"/><stop offset="50%" stop-color="#f5b942"/><stop offset="100%" stop-color="#ffd97d"/>
+            </linearGradient>
+            <linearGradient id="spCorRib" x1="60" y1="140" x2="140" y2="55" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#38bdf8"/><stop offset="55%" stop-color="#f5b942"/><stop offset="100%" stop-color="#fffbeb"/>
+            </linearGradient>
+          </defs>
+          <g stroke="url(#spCorGold)" stroke-width="6" stroke-linecap="round">
+            <line x1="100" y1="16" x2="100" y2="30"/><line x1="70" y1="25" x2="77" y2="36"/><line x1="130" y1="25" x2="123" y2="36"/>
+          </g>
+          <circle cx="100" cy="48" r="13" fill="url(#spCorGold)"/>
+          <path d="M78 134 C58 124, 62 100, 96 96 C128 92, 134 72, 108 64 C96 60, 86 64, 82 70" stroke="url(#spCorRib)" stroke-width="15" stroke-linecap="round" fill="none"/>
+          <path d="M26 128 L94 150 L94 172 L26 150 Z" fill="url(#spCorGold)"/>
+          <path d="M174 128 L106 150 L106 172 L174 150 Z" fill="url(#spCorGold)"/>
+          <path d="M36 120 L94 140 L94 146 L36 126 Z" fill="#f8fafc" opacity="0.92"/>
+          <path d="M164 120 L106 140 L106 146 L164 126 Z" fill="#f8fafc" opacity="0.92"/>
+        </svg>`;
+      }
+
+      function drawSwayamPrepEmblem2D(ctx, cx, cy, size, reveal = 1) {
+        ctx.save();
+        ctx.translate(cx, cy);
+        const s = size / 200;
+        ctx.scale(s, s);
+        ctx.translate(-100, -100);
+
+        const gGold = ctx.createLinearGradient(28, 172, 172, 28);
+        gGold.addColorStop(0, '#d97706');
+        gGold.addColorStop(0.5, '#f5b942');
+        gGold.addColorStop(1, '#ffd97d');
+
+        const gRibbon = ctx.createLinearGradient(58, 138, 140, 56);
+        gRibbon.addColorStop(0, '#38bdf8');
+        gRibbon.addColorStop(0.52, '#f5b942');
+        gRibbon.addColorStop(1, '#fffbeb');
+
+        const wingP = easeOutCubic(invLerp(0.0, 0.45, reveal));
+        const ribP = easeOutCubic(invLerp(0.22, 0.78, reveal));
+        const sunP = springOut(invLerp(0.50, 1.0, reveal), 5.6, 7.6);
+
+        // Open Book V-Wing Base
+        if (wingP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha *= wingP;
+          const slide = (1 - wingP) * 18;
+          ctx.fillStyle = gGold;
+          ctx.beginPath();
+          ctx.moveTo(26 - slide, 128); ctx.lineTo(94, 150); ctx.lineTo(94, 172); ctx.lineTo(26 - slide, 150); ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(174 + slide, 128); ctx.lineTo(106, 150); ctx.lineTo(106, 172); ctx.lineTo(174 + slide, 150); ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(248, 250, 252, 0.92)';
+          ctx.beginPath();
+          ctx.moveTo(36 - slide * 0.6, 120); ctx.lineTo(94, 140); ctx.lineTo(94, 146); ctx.lineTo(36 - slide * 0.6, 126); ctx.closePath();
+          ctx.fill();
+          ctx.beginPath();
+          ctx.moveTo(164 + slide * 0.6, 120); ctx.lineTo(106, 140); ctx.lineTo(106, 146); ctx.lineTo(164 + slide * 0.6, 126); ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = '#ffd97d';
+          ctx.beginPath(); ctx.arc(100, 161, 4.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        // Ascending S-Ribbon
+        if (ribP > 0.01) {
+          ctx.save();
+          ctx.lineCap = 'round';
+          ctx.shadowColor = 'rgba(245, 185, 66, 0.6)';
+          ctx.shadowBlur = 14 * s;
+          ctx.setLineDash([200 * ribP, 200]);
+          ctx.strokeStyle = gRibbon;
+          ctx.lineWidth = 14;
+          ctx.beginPath();
+          ctx.moveTo(78, 134);
+          ctx.bezierCurveTo(58, 124, 62, 100, 96, 96);
+          ctx.bezierCurveTo(128, 92, 134, 72, 108, 64);
+          ctx.quadraticCurveTo(92, 60, 82, 70);
+          ctx.stroke();
+
+          ctx.shadowBlur = 0;
+          ctx.strokeStyle = 'rgba(255, 251, 235, 0.72)';
+          ctx.lineWidth = 3.2;
+          ctx.beginPath();
+          ctx.moveTo(78, 134);
+          ctx.bezierCurveTo(58, 124, 62, 100, 96, 96);
+          ctx.bezierCurveTo(128, 92, 134, 72, 108, 64);
+          ctx.stroke();
+          ctx.restore();
+        }
+
+        // Radiant Golden Rising Sun
+        if (sunP > 0.01) {
+          ctx.save();
+          ctx.translate(100, 48);
+          ctx.scale(sunP, sunP);
+          ctx.translate(-100, -48);
+
+          const halo = ctx.createRadialGradient(100, 48, 3, 100, 48, 34);
+          halo.addColorStop(0, 'rgba(255, 217, 125, 0.65)');
+          halo.addColorStop(1, 'rgba(245, 185, 66, 0)');
+          ctx.fillStyle = halo;
+          ctx.beginPath(); ctx.arc(100, 48, 34, 0, Math.PI * 2); ctx.fill();
+
+          ctx.strokeStyle = gGold;
+          ctx.lineWidth = 4.5;
+          ctx.lineCap = 'round';
+          [[100, 16, 100, 29], [70, 25, 77, 36], [130, 25, 123, 36], [52, 46, 62, 52], [148, 46, 138, 52]].forEach(([x1, y1, x2, y2]) => {
+            ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+          });
+
+          ctx.shadowColor = 'rgba(255, 217, 125, 0.9)';
+          ctx.shadowBlur = 14 * s;
+          ctx.fillStyle = gGold;
+          ctx.beginPath(); ctx.arc(100, 48, 12.5, 0, Math.PI * 2); ctx.fill();
+          ctx.restore();
+        }
+
+        ctx.restore();
+      }
+
+      /* =====================================================================
+       * 5. PROCEDURAL WEBAUDIO SOUND DESIGN (LIVE + RECORDED INTO WEBM)
+       * ===================================================================== */
+      const sfx = {
+        ctx: null,
+        master: null,
+        streamDest: null,
+
+        init() {
+          if (this.ctx) {
+            if (this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+            return true;
+          }
+          try {
+            const AC = window.AudioContext || window.webkitAudioContext;
+            if (!AC) return false;
+            this.ctx = new AC();
+            this.master = this.ctx.createGain();
+            this.master.gain.value = 0.30;
+            this.master.connect(this.ctx.destination);
+            if (this.ctx.createMediaStreamDestination) {
+              this.streamDest = this.ctx.createMediaStreamDestination();
+              this.master.connect(this.streamDest);
+            }
+            return true;
+          } catch (_) {
+            return false;
+          }
+        },
+
+        // Futuristic low-pass filtered swoosh during Corridor Glide
+        playGlideSwoosh(dur = 1.2) {
+          if (!state.sfxEnabled || !this.init() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const len = Math.floor(this.ctx.sampleRate * dur);
+          const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+          const ch = buf.getChannelData(0);
+          for (let i = 0; i < len; i++) {
+            const env = Math.sin((i / len) * Math.PI);
+            ch[i] = (Math.random() * 2 - 1) * env;
+          }
+          const src = this.ctx.createBufferSource();
+          src.buffer = buf;
+
+          const lpf = this.ctx.createBiquadFilter();
+          lpf.type = 'lowpass';
+          lpf.Q.value = 3.2;
+          lpf.frequency.setValueAtTime(160, now);
+          lpf.frequency.exponentialRampToValueAtTime(980, now + dur * 0.48);
+          lpf.frequency.exponentialRampToValueAtTime(180, now + dur);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(0.22, now + dur * 0.35);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+          src.connect(lpf);
+          lpf.connect(gain);
+          gain.connect(this.master);
+          src.start(now);
+          src.stop(now + dur);
+
+          // Subtle sub-bass turbine sweep
+          const sub = this.ctx.createOscillator();
+          const subGain = this.ctx.createGain();
+          sub.type = 'sine';
+          sub.frequency.setValueAtTime(58, now);
+          sub.frequency.exponentialRampToValueAtTime(112, now + dur * 0.5);
+          sub.frequency.exponentialRampToValueAtTime(64, now + dur);
+          subGain.gain.setValueAtTime(0.001, now);
+          subGain.gain.linearRampToValueAtTime(0.11, now + dur * 0.35);
+          subGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+          sub.connect(subGain);
+          subGain.connect(this.master);
+          sub.start(now);
+          sub.stop(now + dur);
+        },
+
+        // Crisp soft UI click for Option Cascade & bullet highlights
+        playSoftClick(freq = 760, vol = 0.085) {
+          if (!state.sfxEnabled || !this.init() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          osc.frequency.exponentialRampToValueAtTime(freq * 1.22, now + 0.045);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(vol, now + 0.008);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.07);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.075);
+        },
+
+        // Subtle urgent timer tick in final 2 seconds
+        playTimerTick(finalSec = false) {
+          if (!state.sfxEnabled || !this.init() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          osc.frequency.setValueAtTime(finalSec ? 980 : 780, now);
+          osc.frequency.exponentialRampToValueAtTime(finalSec ? 720 : 580, now + 0.055);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.linearRampToValueAtTime(finalSec ? 0.14 : 0.10, now + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.0008, now + 0.075);
+          osc.connect(gain);
+          gain.connect(this.master);
+          osc.start(now);
+          osc.stop(now + 0.08);
+        },
+
+        // Warm harmonic broadcast chord on Answer Reveal
+        playRevealChord() {
+          if (!state.sfxEnabled || !this.init() || this.ctx.state !== 'running') return;
+          const now = this.ctx.currentTime;
+          const notes = [392.0, 493.88, 587.33, 739.99, 987.77]; // Gmaj9 lush warm chord
+          notes.forEach((f, i) => {
+            const osc = this.ctx.createOscillator();
+            const gain = this.ctx.createGain();
+            osc.type = i % 2 === 0 ? 'sine' : 'triangle';
+            const t0 = now + i * 0.032;
+            osc.frequency.setValueAtTime(f, t0);
+            gain.gain.setValueAtTime(0.0008, t0);
+            gain.gain.linearRampToValueAtTime(i === 0 ? 0.12 : 0.085, t0 + 0.028);
+            gain.gain.exponentialRampToValueAtTime(0.0008, t0 + 0.72);
+            osc.connect(gain);
+            gain.connect(this.master);
+            osc.start(t0);
+            osc.stop(t0 + 0.76);
+          });
+        }
+      };
+
+      function triggerSfxForSlice(slice) {
+        if (!state.playing && !state.isExporting) return;
+        let key = '';
+        if (slice.isEndLockup) {
+          if (slice.phaseTime < 0.15) {
+            key = 'end_lockup';
+            if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playRevealChord(); }
+          }
+          return;
+        }
+
+        const si = slice.stationIndex;
+        if (slice.phase === 'arrive' && slice.phaseTime < 0.12) {
+          key = `s${si}_arrive`;
+          if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playSoftClick(620, 0.09); }
+        } else if (slice.phase === 'timer') {
+          // Soft click on staggered options arrival (first 0.45s)
+          const optIdx = Math.floor(slice.phaseTime / 0.095);
+          if (optIdx >= 0 && optIdx < 4 && slice.phaseTime < 0.42) {
+            key = `s${si}_opt_${optIdx}`;
+            if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playSoftClick(680 + optIdx * 65, 0.065); }
+          } else {
+            // Subtle ticking in final 2 seconds
+            const rem = state.timerSec - slice.phaseTime;
+            if (rem <= 2.05 && rem > 0.05) {
+              const secBeat = Math.ceil(rem);
+              key = `s${si}_tick_${secBeat}`;
+              if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playTimerTick(secBeat === 1); }
+            }
+          }
+        } else if (slice.phase === 'reveal' && slice.phaseTime < 0.15) {
+          key = `s${si}_reveal`;
+          if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playRevealChord(); }
+        } else if (slice.phase === 'briefing') {
+          const bIdx = getActiveBriefingBullet(slice);
+          if (bIdx >= 0) {
+            key = `s${si}_bullet_${bIdx}`;
+            if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playSoftClick(840 + bIdx * 55, 0.055); }
+          }
+        } else if (slice.phase === 'glide' && slice.phaseTime < 0.15) {
+          key = `s${si}_glide`;
+          if (state.lastCueKey !== key) { state.lastCueKey = key; sfx.playGlideSwoosh(Math.min(1.8, state.glideSec)); }
+        }
+      }
+
+      /* =====================================================================
+       * 6. LAYER 1: 3D ARCHITECTURAL 20-STATION CORRIDOR (THREE.JS)
+       * ===================================================================== */
+      let webglCanvas, renderer, scene, camera;
+      let masterCanvas, masterCtx;
+
+      const corridor3D = {
+        curve: null,
+        stationUs: [],
+        stations: [], // 20 station monolith records
+        activeSpotLight: null,
+        activeFillLight: null,
+        dustPoints: null,
+        dustData: [],
+        archMats: []
+      };
+
+      function createRunwayFloorTexture() {
+        const c = document.createElement('canvas');
+        c.width = 512; c.height = 512;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = '#070d20';
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Center sheen gradient
+        const cg = ctx.createLinearGradient(0, 0, 512, 0);
+        cg.addColorStop(0, 'rgba(5, 8, 22, 0.95)');
+        cg.addColorStop(0.28, 'rgba(18, 29, 62, 0.45)');
+        cg.addColorStop(0.5, 'rgba(245, 185, 66, 0.08)');
+        cg.addColorStop(0.72, 'rgba(18, 29, 62, 0.45)');
+        cg.addColorStop(1, 'rgba(5, 8, 22, 0.95)');
+        ctx.fillStyle = cg;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Crisp architectural grid
+        ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+        ctx.lineWidth = 1.5;
+        for (let i = 0; i <= 512; i += 64) {
+          ctx.beginPath(); ctx.moveTo(i, 0); ctx.lineTo(i, 512); ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(0, i); ctx.lineTo(512, i); ctx.stroke();
+        }
+
+        // Subtle center guide dashes
+        ctx.fillStyle = 'rgba(245, 185, 66, 0.25)';
+        ctx.fillRect(253, 32, 6, 96);
+        ctx.fillRect(253, 288, 6, 96);
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.wrapS = THREE.RepeatWrapping;
+        tex.wrapT = THREE.RepeatWrapping;
+        tex.repeat.set(1, 72);
+        tex.anisotropy = 4;
+        return tex;
+      }
+
+      function createStationPlateTexture(numStr, accentHex = '#f5b942', stateMode = 'upcoming') {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 160;
+        const ctx = c.getContext('2d');
+
+        ctx.fillStyle = stateMode === 'active' ? '#101c3d' : '#080e22';
+        ctx.fillRect(0, 0, 256, 160);
+
+        const borderCol = stateMode === 'active' ? accentHex
+          : stateMode === 'completed' ? '#10b981' : '#334155';
+
+        ctx.strokeStyle = borderCol;
+        ctx.lineWidth = 6;
+        ctx.strokeRect(5, 5, 246, 150);
+
+        ctx.fillStyle = stateMode === 'upcoming' ? '#64748b' : borderCol;
+        ctx.font = '700 22px "JetBrains Mono", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('STATION', 128, 42);
+
+        ctx.fillStyle = stateMode === 'upcoming' ? '#94a3b8' : '#f8fafc';
+        ctx.font = '800 84px "Plus Jakarta Sans", sans-serif';
+        if (stateMode !== 'upcoming') {
+          ctx.shadowColor = borderCol;
+          ctx.shadowBlur = 16;
+        }
+        ctx.fillText(numStr, 128, 128);
+        ctx.shadowBlur = 0;
+
+        const tex = new THREE.CanvasTexture(c);
+        tex.needsUpdate = true;
+        return tex;
+      }
+
+      function createSpotConeTexture() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 256;
+        const ctx = c.getContext('2d');
+        const g = ctx.createLinearGradient(0, 0, 0, 256);
+        g.addColorStop(0.0, 'rgba(255, 217, 125, 0.55)');
+        g.addColorStop(0.45, 'rgba(245, 185, 66, 0.18)');
+        g.addColorStop(1.0, 'rgba(245, 185, 66, 0.0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 128, 256);
+        return new THREE.CanvasTexture(c);
+      }
+
+      function createDustTexture() {
+        const c = document.createElement('canvas');
+        c.width = 64; c.height = 64;
+        const ctx = c.getContext('2d');
+        const g = ctx.createRadialGradient(32, 32, 1, 32, 32, 30);
+        g.addColorStop(0, 'rgba(255, 255, 255, 1)');
+        g.addColorStop(0.35, 'rgba(245, 185, 66, 0.72)');
+        g.addColorStop(1, 'rgba(245, 185, 66, 0)');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, 64, 64);
+        return new THREE.CanvasTexture(c);
+      }
+
+      /**
+       * Helper: get curve frame (point, tangent, right vector) at u in [0,1].
+       */
+      function getCurveFrame(curve, u) {
+        const uc = clamp(u, 0.0001, 0.9999);
+        const pt = curve.getPointAt(uc);
+        const tangent = curve.getTangentAt(uc).normalize();
+        const up = new THREE.Vector3(0, 1, 0);
+        const right = new THREE.Vector3().crossVectors(tangent, up).normalize();
+        return { pt, tangent, right, up };
+      }
+
+      /**
+       * Builds a curved ribbon mesh strictly following the CatmullRomCurve3 runway.
+       */
+      function buildCurvedRibbonGeometry(curve, halfWidth, yOffset, segments) {
+        const positions = [];
+        const uvs = [];
+        const indices = [];
+
+        for (let i = 0; i <= segments; i++) {
+          const u = i / segments;
+          const { pt, right } = getCurveFrame(curve, u);
+          const leftP = pt.clone().addScaledVector(right, -halfWidth);
+          const rightP = pt.clone().addScaledVector(right, halfWidth);
+
+          positions.push(leftP.x, leftP.y + yOffset, leftP.z);
+          positions.push(rightP.x, rightP.y + yOffset, rightP.z);
+          uvs.push(0, u, 1, u);
+
+          if (i < segments) {
+            const base = i * 2;
+            indices.push(base, base + 1, base + 2);
+            indices.push(base + 1, base + 3, base + 2);
+          }
+        }
+
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.setIndex(indices);
+        geo.computeVertexNormals();
+        return geo;
+      }
+
+      /**
+       * Builds a curved glowing tube rail offset laterally from the corridor spine.
+       */
+      function buildOffsetRail(curve, lateralOffset, yOffset, radius, mat) {
+        const pts = [];
+        const steps = 160;
+        for (let i = 0; i <= steps; i++) {
+          const { pt, right } = getCurveFrame(curve, i / steps);
+          pts.push(pt.clone().addScaledVector(right, lateralOffset).add(new THREE.Vector3(0, yOffset, 0)));
+        }
+        const railCurve = new THREE.CatmullRomCurve3(pts);
+        return new THREE.Mesh(new THREE.TubeGeometry(railCurve, 220, radius, 6, false), mat);
+      }
+
+      /**
+       * Procedural Category-Aware 3D Holographic Sculpture Factory.
+       */
+      function createCategorySculpture(catKey) {
+        const group = new THREE.Group();
+        const goldMat = new THREE.MeshStandardMaterial({ color: '#f5b942', emissive: '#b45309', emissiveIntensity: 0.35, metalness: 0.85, roughness: 0.2 });
+        const glassMat = new THREE.MeshStandardMaterial({ color: '#38bdf8', emissive: '#0284c7', emissiveIntensity: 0.38, metalness: 0.35, roughness: 0.15, transparent: true, opacity: 0.78 });
+        const emeraldMat = new THREE.MeshStandardMaterial({ color: '#10b981', emissive: '#059669', emissiveIntensity: 0.45, metalness: 0.4, roughness: 0.2, transparent: true, opacity: 0.85 });
+        const slateMat = new THREE.MeshStandardMaterial({ color: '#1e293b', metalness: 0.75, roughness: 0.25 });
+
+        if (catKey === 'economy') {
+          const heights = [0.42, 0.72, 1.05, 1.42, 1.82];
+          heights.forEach((h, i) => {
+            const x = (i - 2) * 0.32;
+            const z = Math.sin(i * 0.7) * 0.18;
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.20, h, 0.20), i >= 3 ? goldMat : glassMat);
+            bar.position.set(x, -0.75 + h / 2, z);
+            group.add(bar);
+          });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.018, 8, 48), new THREE.MeshBasicMaterial({ color: '#ffd97d', transparent: true, opacity: 0.65 }));
+          ring.rotation.set(1.22, 0.28, 0);
+          group.add(ring);
+          group.userData.animRing = ring;
+
+        } else if (catKey === 'space') {
+          const core = new THREE.Mesh(new THREE.IcosahedronGeometry(0.68, 1), new THREE.MeshStandardMaterial({ color: '#0f172a', emissive: '#0284c7', emissiveIntensity: 0.5, metalness: 0.6, roughness: 0.25 }));
+          const wire = new THREE.Mesh(new THREE.IcosahedronGeometry(0.82, 1), new THREE.MeshBasicMaterial({ color: '#38bdf8', wireframe: true, transparent: true, opacity: 0.55 }));
+          const orbit1 = new THREE.Mesh(new THREE.TorusGeometry(1.22, 0.018, 8, 56), new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.75 }));
+          orbit1.rotation.set(1.15, 0.45, 0);
+          const probePivot = new THREE.Group();
+          probePivot.rotation.set(1.15, 0.45, 0);
+          const probe = new THREE.Mesh(new THREE.OctahedronGeometry(0.13, 0), goldMat);
+          probe.position.set(1.22, 0, 0);
+          probePivot.add(probe);
+          group.add(core, wire, orbit1, probePivot);
+          group.userData.probePivot = probePivot;
+
+        } else if (catKey === 'polity') {
+          const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.05, 0.12, 24), slateMat);
+          base.position.y = -0.68;
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.92, 0.10, 24), goldMat);
+          cap.position.y = 0.44;
+          group.add(base, cap);
+          for (let i = 0; i < 6; i++) {
+            const a = (i / 6) * Math.PI * 2;
+            const col = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.05, 10), slateMat);
+            col.position.set(Math.cos(a) * 0.68, -0.12, Math.sin(a) * 0.68);
+            group.add(col);
+          }
+          const halo = new THREE.Mesh(new THREE.TorusGeometry(0.56, 0.025, 10, 40), goldMat);
+          halo.position.y = 0.92;
+          group.add(halo);
+          group.userData.halo = halo;
+
+        } else if (catKey === 'environment') {
+          const earth = new THREE.Mesh(new THREE.SphereGeometry(0.84, 18, 14), new THREE.MeshBasicMaterial({ color: '#34d399', wireframe: true, transparent: true, opacity: 0.55 }));
+          const inner = new THREE.Mesh(new THREE.DodecahedronGeometry(0.56, 0), emeraldMat);
+          const eRing = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.02, 8, 52), new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.72 }));
+          eRing.rotation.x = 1.28;
+          group.add(earth, inner, eRing);
+          group.userData.animRing = eRing;
+
+        } else if (catKey === 'defence') {
+          // Sleek geometric delta wing + pulsing radar rings
+          const wingShape = new THREE.Shape();
+          wingShape.moveTo(0, 0.95);
+          wingShape.lineTo(0.82, -0.58);
+          wingShape.lineTo(0, -0.24);
+          wingShape.lineTo(-0.82, -0.58);
+          wingShape.closePath();
+          const wingGeo = new THREE.ExtrudeGeometry(wingShape, { depth: 0.12, bevelEnabled: true, bevelThickness: 0.03, bevelSize: 0.03, bevelSegments: 2 });
+          wingGeo.center();
+          const deltaWing = new THREE.Mesh(wingGeo, goldMat);
+          deltaWing.rotation.x = -0.55;
+          const radar1 = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.018, 8, 48), new THREE.MeshBasicMaterial({ color: '#fb923c', transparent: true, opacity: 0.65 }));
+          const radar2 = new THREE.Mesh(new THREE.TorusGeometry(1.32, 0.012, 8, 48), new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.45 }));
+          radar1.rotation.x = Math.PI / 2;
+          radar2.rotation.x = Math.PI / 2;
+          group.add(deltaWing, radar1, radar2);
+          group.userData.radars = [radar1, radar2];
+
+        } else {
+          // National / International: Tactical Wireframe Globe with lat/lon rings
+          const globe = new THREE.Mesh(new THREE.SphereGeometry(0.84, 20, 14), new THREE.MeshBasicMaterial({ color: '#a78bfa', wireframe: true, transparent: true, opacity: 0.52 }));
+          const eq = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.018, 8, 52), new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.75 }));
+          eq.rotation.x = Math.PI / 2.2;
+          const mer = new THREE.Mesh(new THREE.TorusGeometry(1.05, 0.015, 8, 52), new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.55 }));
+          mer.rotation.y = 0.65;
+          const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.45, 0), goldMat);
+          group.add(globe, eq, mer, core);
+          group.userData.animRing = eq;
+        }
+
+        return group;
+      }
+
+      function buildCorridorScene() {
+        if (typeof THREE === 'undefined') {
+          state.hasWebGL = false;
+          return;
+        }
+        try {
+          const w = state.resolution === 1080 ? 1920 : 1280;
+          const h = state.resolution === 1080 ? 1080 : 720;
+
+          webglCanvas = document.createElement('canvas');
+          webglCanvas.width = w;
+          webglCanvas.height = h;
+
+          renderer = new THREE.WebGLRenderer({
+            canvas: webglCanvas,
+            antialias: true,
+            preserveDrawingBuffer: true,
+            alpha: false,
+            powerPreference: 'high-performance'
+          });
+          renderer.setSize(w, h, false);
+          renderer.setPixelRatio(1);
+          renderer.toneMapping = THREE.ACESFilmicToneMapping;
+          renderer.toneMappingExposure = 1.15;
+
+          scene = new THREE.Scene();
+          scene.background = new THREE.Color('#050816');
+          scene.fog = new THREE.FogExp2('#050816', 0.0175);
+
+          camera = new THREE.PerspectiveCamera(45, 16 / 9, 0.1, 220);
+
+          // Ambient & Studio Directional Lights
+          scene.add(new THREE.AmbientLight('#1e293b', 0.62));
+          scene.add(new THREE.HemisphereLight('#38bdf8', '#050816', 0.45));
+
+          const dirLight = new THREE.DirectionalLight('#60a5fa', 1.1);
+          dirLight.position.set(-14, 24, 18);
+          scene.add(dirLight);
+
+          // Dynamic pooled active station lights (follows active station for 60fps performance)
+          corridor3D.activeSpotLight = new THREE.PointLight('#f5b942', 4.2, 24);
+          scene.add(corridor3D.activeSpotLight);
+
+          corridor3D.activeFillLight = new THREE.PointLight('#38bdf8', 2.4, 28);
+          scene.add(corridor3D.activeFillLight);
+
+          // --- 1. SWEEPING S-CURVE CORRIDOR SPINE (20 STATIONS + LEAD-IN + TAIL) ---
+          const controlPts = [];
+          const totalLen = 420; // Spans z = +24 to z = -396
+          for (let i = 0; i <= 26; i++) {
+            const frac = i / 26;
+            const z = 24 - frac * totalLen;
+            const x = Math.sin(frac * Math.PI * 3.1) * 7.2 + Math.cos(frac * Math.PI * 1.4) * 2.2;
+            const y = Math.sin(frac * Math.PI * 2.2) * 0.55;
+            controlPts.push(new THREE.Vector3(x, y, z));
+          }
+          corridor3D.curve = new THREE.CatmullRomCurve3(controlPts, false, 'catmullrom', 0.5);
+
+          // Compute 20 evenly spaced station curve parameters u in [0.075 .. 0.91]
+          corridor3D.stationUs = [];
+          for (let i = 0; i < TOTAL_CORRIDOR_MONOLITHS; i++) {
+            corridor3D.stationUs.push(lerp(0.075, 0.915, i / (TOTAL_CORRIDOR_MONOLITHS - 1)));
+          }
+
+          // --- 2. CURVED DARK-REFLECTIVE GRIDDED RUNWAY FLOOR ---
+          const floorGeo = buildCurvedRibbonGeometry(corridor3D.curve, 7.6, -2.4, 260);
+          const floorMat = new THREE.MeshStandardMaterial({
+            map: createRunwayFloorTexture(),
+            roughness: 0.34,
+            metalness: 0.72
+          });
+          scene.add(new THREE.Mesh(floorGeo, floorMat));
+
+          // Twin Continuous Glowing Dawn Gold Light Rails
+          const goldRailMat = new THREE.MeshBasicMaterial({ color: '#f5b942' });
+          const subtleBlueRailMat = new THREE.MeshBasicMaterial({ color: '#1e3a8a', transparent: true, opacity: 0.7 });
+          scene.add(buildOffsetRail(corridor3D.curve, -2.55, -2.35, 0.065, goldRailMat));
+          scene.add(buildOffsetRail(corridor3D.curve, 2.55, -2.35, 0.065, goldRailMat));
+          scene.add(buildOffsetRail(corridor3D.curve, -6.8, -2.36, 0.045, subtleBlueRailMat));
+          scene.add(buildOffsetRail(corridor3D.curve, 6.8, -2.36, 0.045, subtleBlueRailMat));
+
+          // --- 3. ARCHITECTURAL OVERHEAD LIGHT RIBS / PORTAL ARCHES ---
+          const archFrameMat = new THREE.MeshStandardMaterial({ color: '#0d152e', metalness: 0.78, roughness: 0.28 });
+          const archGlowGold = new THREE.MeshBasicMaterial({ color: '#f5b942', transparent: true, opacity: 0.72 });
+          const archGlowBlue = new THREE.MeshBasicMaterial({ color: '#38bdf8', transparent: true, opacity: 0.42 });
+
+          const archCount = 62;
+          for (let i = 1; i < archCount; i++) {
+            const u = i / archCount;
+            const { pt, tangent } = getCurveFrame(corridor3D.curve, u);
+            const archGrp = new THREE.Group();
+            archGrp.position.copy(pt);
+            archGrp.lookAt(pt.clone().add(tangent));
+
+            // Left & right angled architectural ribs + top crossbeam
+            const leftPost = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.2, 0.38), archFrameMat);
+            leftPost.position.set(-7.1, 1.5, 0);
+            leftPost.rotation.z = -0.12;
+
+            const rightPost = new THREE.Mesh(new THREE.BoxGeometry(0.32, 8.2, 0.38), archFrameMat);
+            rightPost.position.set(7.1, 1.5, 0);
+            rightPost.rotation.z = 0.12;
+
+            const topBeam = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.32, 0.42), archFrameMat);
+            topBeam.position.set(0, 5.45, 0);
+
+            const isMajor = i % 3 === 0;
+            const stripMat = isMajor ? archGlowGold : archGlowBlue;
+            const topStrip = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.07, 0.12), stripMat);
+            topStrip.position.set(0, 5.26, 0);
+
+            const leftStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 5.8, 0.08), stripMat);
+            leftStrip.position.set(-6.75, 1.2, 0);
+            leftStrip.rotation.z = -0.12;
+
+            const rightStrip = new THREE.Mesh(new THREE.BoxGeometry(0.06, 5.8, 0.08), stripMat);
+            rightStrip.position.set(6.75, 1.2, 0);
+            rightStrip.rotation.z = 0.12;
+
+            archGrp.add(leftPost, rightPost, topBeam, topStrip, leftStrip, rightStrip);
+            scene.add(archGrp);
+          }
+
+          // --- 4. BUILD ALL 20 ILLUMINATED MONOLITH STATIONS (01 TO 20) ---
+          const obsidianMat = new THREE.MeshStandardMaterial({ color: '#0d152e', metalness: 0.78, roughness: 0.25 });
+          const coneTex = createSpotConeTexture();
+
+          for (let i = 0; i < TOTAL_CORRIDOR_MONOLITHS; i++) {
+            const u = corridor3D.stationUs[i];
+            const { pt, tangent, right } = getCurveFrame(corridor3D.curve, u);
+            const numStr = String(i + 1).padStart(2, '0');
+
+            // Position Monolith cleanly on the right side of the runway (+4.15)
+            // so the holographic 3D sculpture frames behind the glass UI!
+            const monGroup = new THREE.Group();
+            monGroup.position.copy(pt).addScaledVector(right, 4.15);
+            monGroup.lookAt(monGroup.position.clone().sub(tangent)); // Face incoming camera
+            scene.add(monGroup);
+
+            // Beveled dark-obsidian pedestal base & column
+            const basePlinth = new THREE.Mesh(new THREE.CylinderGeometry(1.55, 1.85, 0.36, 8), obsidianMat);
+            basePlinth.position.y = -2.22;
+            const colBody = new THREE.Mesh(new THREE.CylinderGeometry(1.08, 1.32, 1.75, 8), obsidianMat);
+            colBody.position.y = -1.25;
+            const topCap = new THREE.Mesh(new THREE.CylinderGeometry(1.28, 1.12, 0.22, 8), obsidianMat);
+            topCap.position.y = -0.32;
+
+            // Dynamic emissive trim ring around pedestal top
+            const trimMat = new THREE.MeshBasicMaterial({ color: '#334155' });
+            const topTrim = new THREE.Mesh(new THREE.TorusGeometry(1.26, 0.045, 8, 32), trimMat);
+            topTrim.rotation.x = Math.PI / 2;
+            topTrim.position.y = -0.22;
+
+            const baseTrim = new THREE.Mesh(new THREE.TorusGeometry(1.72, 0.04, 8, 32), trimMat);
+            baseTrim.rotation.x = Math.PI / 2;
+            baseTrim.position.y = -2.36;
+
+            // Glowing Station Index Plate ("01" .. "20") facing camera
+            const plateUpcomingTex = createStationPlateTexture(numStr, '#f5b942', 'upcoming');
+            const plateActiveTex = createStationPlateTexture(numStr, '#f5b942', 'active');
+            const plateDoneTex = createStationPlateTexture(numStr, '#10b981', 'completed');
+
+            const plateMat = new THREE.MeshBasicMaterial({ map: plateUpcomingTex });
+            const plateMesh = new THREE.Mesh(new THREE.PlaneGeometry(1.48, 0.92), plateMat);
+            plateMesh.position.set(0, -1.22, 1.24);
+
+            // Overhead Volumetric Spotlight Cone (illuminated when active)
+            const coneMat = new THREE.MeshBasicMaterial({
+              map: coneTex,
+              color: '#f5b942',
+              transparent: true,
+              opacity: 0.0,
+              blending: THREE.AdditiveBlending,
+              depthWrite: false,
+              side: THREE.DoubleSide
+            });
+            const spotCone = new THREE.Mesh(new THREE.ConeGeometry(2.35, 6.4, 24, 1, true), coneMat);
+            spotCone.position.set(0, 2.7, 0);
+
+            // Sculpture Anchor above Pedestal
+            const sculptSlot = new THREE.Group();
+            sculptSlot.position.set(0, 1.15, 0);
+
+            monGroup.add(basePlinth, colBody, topCap, topTrim, baseTrim, plateMesh, spotCone, sculptSlot);
+
+            // Complementary slim left-side beacon pylon for architectural runway balance
+            const leftBeacon = new THREE.Group();
+            leftBeacon.position.copy(pt).addScaledVector(right, -4.45);
+            leftBeacon.lookAt(leftBeacon.position.clone().sub(tangent));
+            const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 3.2, 0.42), obsidianMat);
+            pylon.position.y = -0.8;
+            const pylonStrip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.8, 0.10), trimMat);
+            pylonStrip.position.set(0.20, -0.8, 0.18);
+            leftBeacon.add(pylon, pylonStrip);
+            scene.add(leftBeacon);
+
+            corridor3D.stations.push({
+              index: i,
+              u,
+              monGroup,
+              trimMat,
+              plateMat,
+              plateTextures: { upcoming: plateUpcomingTex, active: plateActiveTex, completed: plateDoneTex },
+              coneMat,
+              sculptSlot,
+              sculpture: null,
+              catKey: '',
+              visualState: 'upcoming'
+            });
+          }
+
+          // Assign initial category sculptures to all 20 stations
+          syncStationSculptures();
+
+          // --- 5. FLOATING GOLDEN DUST / BOKEH PARTICLES ALONG CORRIDOR ---
+          const pCount = 720;
+          const pPos = new Float32Array(pCount * 3);
+          for (let i = 0; i < pCount; i++) {
+            const u = Math.random();
+            const { pt, right } = getCurveFrame(corridor3D.curve, u);
+            const lat = (Math.random() - 0.5) * 14.5;
+            const elev = -1.6 + Math.random() * 7.2;
+            const worldP = pt.clone().addScaledVector(right, lat).add(new THREE.Vector3(0, elev, 0));
+            corridor3D.dustData.push({
+              x: worldP.x, y: worldP.y, z: worldP.z,
+              phase: Math.random() * Math.PI * 2,
+              amp: 0.18 + Math.random() * 0.35
+            });
+            pPos[i * 3] = worldP.x;
+            pPos[i * 3 + 1] = worldP.y;
+            pPos[i * 3 + 2] = worldP.z;
+          }
+          const dustGeo = new THREE.BufferGeometry();
+          dustGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
+          corridor3D.dustPoints = new THREE.Points(dustGeo, new THREE.PointsMaterial({
+            map: createDustTexture(),
+            size: 0.24,
+            transparent: true,
+            opacity: 0.65,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false
+          }));
+          scene.add(corridor3D.dustPoints);
+
+          state.hasWebGL = true;
+        } catch (err) {
+          console.warn('WebGL fallback triggered:', err);
+          state.hasWebGL = false;
+        }
+      }
+
+      /**
+       * Syncs the 3D holographic sculpture on each of the 20 monoliths to match the loaded MCQ categories.
+       */
+      function syncStationSculptures() {
+        if (!corridor3D.stations.length) return;
+        const defaultCycle = ['economy', 'space', 'polity', 'environment', 'defence', 'global'];
+
+        corridor3D.stations.forEach((st, idx) => {
+          const mcq = state.mcqs[idx];
+          const meta = mcq ? getCategoryMeta(mcq.category) : { key: defaultCycle[idx % defaultCycle.length] };
+          if (st.catKey === meta.key && st.sculpture) return;
+
+          if (st.sculpture) {
+            st.sculptSlot.remove(st.sculpture);
+          }
+          st.sculpture = createCategorySculpture(meta.key);
+          st.catKey = meta.key;
+          st.sculptSlot.add(st.sculpture);
+        });
+      }
+
+      /**
+       * Updates the entire 20-station 3D corridor, station lighting states,
+       * holographic animations, and cinematic corridor glide camera for `globalTime`.
+       */
+      function updateCorridor3D(globalTime, slice) {
+        if (!state.hasWebGL) return;
+
+        const activeIdx = slice.stationIndex;
+        const nextIdx = Math.min(TOTAL_CORRIDOR_MONOLITHS - 1, activeIdx + 1);
+
+        // --- 1. UPDATE ALL 20 MONOLITHS (Lighting state + holographic animation) ---
+        const revealFlash = (!slice.isEndLockup && slice.phase === 'reveal')
+          ? Math.sin(clamp(slice.phaseProgress * 1.45, 0, 1) * Math.PI)
+          : 0;
+
+        corridor3D.stations.forEach((st, i) => {
+          let desiredState = 'upcoming';
+          if (slice.isEndLockup || i < activeIdx) {
+            desiredState = 'completed';
+          } else if (i === activeIdx) {
+            desiredState = 'active';
+          }
+
+          if (st.visualState !== desiredState) {
+            st.visualState = desiredState;
+            st.plateMat.map = st.plateTextures[desiredState];
+            st.plateMat.needsUpdate = true;
+          }
+
+          if (desiredState === 'completed') {
+            st.trimMat.color.set('#10b981').lerp(new THREE.Color('#f5b942'), 0.35);
+            st.coneMat.opacity = 0.08;
+            st.coneMat.color.set('#10b981');
+          } else if (desiredState === 'active') {
+            if (revealFlash > 0.02) {
+              st.trimMat.color.set('#f5b942').lerp(new THREE.Color('#34d399'), revealFlash * 0.85);
+              st.coneMat.color.set('#f5b942').lerp(new THREE.Color('#34d399'), revealFlash * 0.85);
+              st.coneMat.opacity = 0.58 + revealFlash * 0.32;
+            } else {
+              st.trimMat.color.set('#f5b942');
+              st.coneMat.color.set('#f5b942');
+              st.coneMat.opacity = 0.52;
+            }
+          } else {
+            // Upcoming stations: cool midnight-blue with dim gold accent until approached
+            const isApproaching = (i === nextIdx && !slice.isEndLockup && slice.phase === 'glide');
+            const approachU = isApproaching ? smoothstep(0.35, 0.95, slice.phaseProgress) : 0;
+            st.trimMat.color.set('#1e3a8a').lerp(new THREE.Color('#f5b942'), approachU * 0.85);
+            st.coneMat.opacity = approachU * 0.42;
+            st.coneMat.color.set('#f5b942');
+          }
+
+          // Animate floating holographic sculpture (only heavily spin nearby stations for crisp speed)
+          if (st.sculpture && Math.abs(i - activeIdx) <= 4) {
+            const boost = desiredState === 'active' ? (1.45 + revealFlash * 1.8) : 0.65;
+            st.sculpture.rotation.y = globalTime * 0.42 * boost + i * 1.1;
+            st.sculpture.position.y = Math.sin(globalTime * 1.3 + i) * 0.14;
+            const pulseScale = desiredState === 'active' ? (1.06 + revealFlash * 0.14) : 0.94;
+            st.sculpture.scale.setScalar(pulseScale);
+
+            const ud = st.sculpture.userData;
+            if (ud.animRing) ud.animRing.rotation.z = globalTime * 0.55;
+            if (ud.probePivot) ud.probePivot.rotation.z = globalTime * 1.25;
+            if (ud.halo) ud.halo.rotation.z = globalTime * 0.6;
+            if (ud.radars) {
+              ud.radars[0].scale.setScalar(0.95 + Math.sin(globalTime * 2.4) * 0.08);
+              ud.radars[1].scale.setScalar(0.95 + Math.cos(globalTime * 2.0) * 0.1);
+            }
+          }
+        });
+
+        // Position pooled active station lights right at the active monolith
+        const activeSt = corridor3D.stations[activeIdx];
+        const activePos = activeSt.monGroup.position;
+        corridor3D.activeSpotLight.position.set(activePos.x, activePos.y + 3.4, activePos.z);
+        corridor3D.activeSpotLight.color.set('#f5b942').lerp(new THREE.Color('#34d399'), revealFlash * 0.9);
+        corridor3D.activeSpotLight.intensity = 4.2 + revealFlash * 3.8;
+
+        const activeMeta = getCategoryMeta(slice.mcq.category);
+        corridor3D.activeFillLight.position.set(activePos.x - 4.5, activePos.y + 2.0, activePos.z + 4.0);
+        corridor3D.activeFillLight.color.setHex(activeMeta.glowHex);
+
+        // --- 2. FLOATING GOLDEN CORRIDOR DUST ---
+        const dAttr = corridor3D.dustPoints.geometry.attributes.position;
+        for (let i = 0; i < corridor3D.dustData.length; i++) {
+          const d = corridor3D.dustData[i];
+          dAttr.setY(i, d.y + Math.sin(globalTime * 0.75 + d.phase) * d.amp);
+        }
+        dAttr.needsUpdate = true;
+
+        // --- 3. SIGNATURE CINEMATIC CORRIDOR CAMERA CHOREOGRAPHY ---
+        const camBackOffsetU = 0.025; // Camera docks cleanly ~10.5 units behind active monolith
+        const uCurrent = clamp(corridor3D.stationUs[activeIdx] - camBackOffsetU, 0.012, 0.96);
+        const uNext = clamp(corridor3D.stationUs[nextIdx] - camBackOffsetU, 0.012, 0.96);
+
+        let camU = uCurrent;
+        let arcLiftY = 0;
+        let bankRoll = 0;
+        let fov = 45;
+        let lateralPan = 0;
+        let lookAheadExtra = 0.036;
+
+        if (slice.isEndLockup) {
+          // Smooth triumphant crane-up & glide along the golden corridor runway
+          const ep = easeInOutSine(slice.phaseProgress);
+          camU = clamp(uCurrent + ep * 0.055, 0.012, 0.97);
+          arcLiftY = lerp(0.25, 2.35, ep);
+          fov = lerp(45, 50, ep);
+          lookAheadExtra = 0.06;
+        } else if (slice.phase === 'glide') {
+          // Thrilling signature forward dolly between stations!
+          const g = easeInOutQuart(slice.phaseProgress);
+          // For last station before end lockup, glide subtly forward down the runway
+          const targetU = (activeIdx < state.mcqs.length - 1) ? uNext : clamp(uCurrent + 0.025, 0.012, 0.96);
+          camU = lerp(uCurrent, targetU, g);
+
+          // Subtle upward momentum arc
+          const momentumBell = Math.sin(slice.phaseProgress * Math.PI);
+          arcLiftY = momentumBell * 1.15;
+
+          // Dynamic FOV expansion (45 -> 52.5 -> 45) for exhilarating glide speed
+          fov = 45 + momentumBell * 7.5;
+
+          // Gentle cinematic banking/roll (~2.8 degrees) aligned to lateral corridor curve
+          const frameNow = getCurveFrame(corridor3D.curve, camU);
+          const frameAhead = getCurveFrame(corridor3D.curve, clamp(camU + 0.03, 0, 0.999));
+          const turnSign = frameAhead.pt.x - frameNow.pt.x;
+          bankRoll = clamp(-turnSign * 0.022, -0.055, 0.055) * momentumBell;
+          lookAheadExtra = 0.055;
+        } else {
+          // Active Station Phases (Arrival -> Timer -> Reveal -> Briefing)
+          // Subtle gimbal breathing + lateral artful framing during Reveal & Briefing
+          const breatheX = Math.sin(globalTime * 0.55) * 0.22;
+          const breatheY = Math.cos(globalTime * 0.45) * 0.11;
+          arcLiftY = breatheY;
+
+          if (slice.phase === 'arrive') {
+            // Smooth damped landing settle into station
+            const dock = springOut(slice.phaseProgress, 5.8, 6.2);
+            camU = lerp(Math.max(0.005, uCurrent - 0.008), uCurrent, dock);
+            lateralPan = breatheX;
+          } else if (slice.phase === 'timer') {
+            camU = lerp(uCurrent, uCurrent + 0.0028, slice.phaseProgress);
+            lateralPan = breatheX;
+          } else if (slice.phase === 'reveal') {
+            const p = springOut(invLerp(0, 0.5, slice.phaseProgress), 5.5, 6.8);
+            camU = uCurrent + 0.0028 + p * 0.0022;
+            lateralPan = breatheX - p * 0.55; // Slight left pan highlights right-side monolith sculpture
+            fov = 45 - p * 1.8;
+          } else if (slice.phase === 'briefing') {
+            const b = easeInOutSine(invLerp(0, 0.2, slice.phaseProgress));
+            camU = uCurrent + 0.005 + slice.phaseProgress * 0.0018;
+            lateralPan = breatheX - lerp(0.55, 0.85, b);
+            arcLiftY += lerp(0, 0.25, b);
+          }
+        }
+
+        const camFrame = getCurveFrame(corridor3D.curve, camU);
+        const lookFrame = getCurveFrame(corridor3D.curve, clamp(camU + lookAheadExtra, 0, 0.999));
+
+        const ox = state.isExporting ? 0 : state.orbitYaw * 3.2;
+        const oy = state.isExporting ? 0 : state.orbitPitch * 1.8;
+
+        camera.position.copy(camFrame.pt)
+          .addScaledVector(camFrame.right, lateralPan + ox)
+          .add(new THREE.Vector3(0, 1.35 + arcLiftY + oy, 0));
+
+        const lookTarget = lookFrame.pt.clone()
+          .addScaledVector(lookFrame.right, 1.35) // Artfully bias look slightly toward the monolith side
+          .add(new THREE.Vector3(0, 0.65, 0));
+
+        camera.fov = fov;
+        camera.updateProjectionMatrix();
+        camera.lookAt(lookTarget);
+
+        // Apply subtle cinematic banking roll around local forward Z axis
+        if (Math.abs(bankRoll) > 0.0001) {
+          camera.rotateZ(bankRoll);
+        }
+
+        renderer.render(scene, camera);
+      }
+
+      /* Graceful 2D Corridor Fallback if Three.js cannot load */
+      function drawFallbackCorridor(ctx, W, H, globalTime) {
+        const g = ctx.createRadialGradient(W * 0.55, H * 0.45, 30, W * 0.5, H * 0.5, W * 0.78);
+        g.addColorStop(0, '#122048');
+        g.addColorStop(0.55, '#070d20');
+        g.addColorStop(1, '#040712');
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, W, H);
+      }
+
+      /* =====================================================================
+       * 7. LAYER 2: 1920x1080 BROADCAST GLASS UI & SMART TYPOGRAPHY ENGINE
+       * ===================================================================== */
+      function drawRoundedRectPath(ctx, x, y, w, h, r) {
+        const rad = Math.max(0, Math.min(r, w / 2, h / 2));
+        ctx.beginPath();
+        ctx.moveTo(x + rad, y);
+        ctx.lineTo(x + w - rad, y);
+        ctx.quadraticCurveTo(x + w, y, x + w, y + rad);
+        ctx.lineTo(x + w, y + h - rad);
+        ctx.quadraticCurveTo(x + w, y + h, x + w - rad, y + h);
+        ctx.lineTo(x + rad, y + h);
+        ctx.quadraticCurveTo(x, y + h, x, y + h - rad);
+        ctx.lineTo(x, y + rad);
+        ctx.quadraticCurveTo(x, y, x + rad, y);
+        ctx.closePath();
+      }
+
+      function drawObsidianGlassCard(ctx, x, y, w, h, r, opts = {}) {
+        const {
+          fillTop = 'rgba(13, 21, 46, 0.84)',
+          fillBot = 'rgba(7, 11, 26, 0.92)',
+          border = 'rgba(148, 163, 184, 0.24)',
+          topSpecular = 'rgba(255, 217, 125, 0.48)',
+          glowColor = null,
+          glowBlur = 0,
+          sheenProgress = -1,
+          borderWidth = 1.5
+        } = opts;
+
+        ctx.save();
+        if (glowColor && glowBlur > 0) {
+          ctx.shadowColor = glowColor;
+          ctx.shadowBlur = glowBlur;
+          ctx.shadowOffsetY = 8;
+        } else {
+          ctx.shadowColor = 'rgba(2, 5, 16, 0.62)';
+          ctx.shadowBlur = 32;
+          ctx.shadowOffsetY = 14;
+        }
+
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        const grad = ctx.createLinearGradient(x, y, x, y + h);
+        grad.addColorStop(0, fillTop);
+        grad.addColorStop(1, fillBot);
+        ctx.fillStyle = grad;
+        ctx.fill();
+
+        ctx.shadowColor = 'transparent';
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        // Inner top glass reflection & optional diagonal light sheen
+        ctx.save();
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        ctx.clip();
+
+        const topSheen = ctx.createLinearGradient(x, y, x, y + Math.min(86, h * 0.42));
+        topSheen.addColorStop(0, 'rgba(255, 255, 255, 0.068)');
+        topSheen.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.fillStyle = topSheen;
+        ctx.fillRect(x, y, w, Math.min(86, h * 0.42));
+
+        if (sheenProgress >= 0 && sheenProgress <= 1) {
+          const sx = lerp(x - w * 0.45, x + w * 1.35, sheenProgress);
+          const sweep = ctx.createLinearGradient(sx - 130, y, sx + 130, y + h * 0.5);
+          sweep.addColorStop(0, 'rgba(255, 255, 255, 0)');
+          sweep.addColorStop(0.5, 'rgba(255, 217, 125, 0.16)');
+          sweep.addColorStop(1, 'rgba(255, 255, 255, 0)');
+          ctx.fillStyle = sweep;
+          ctx.fillRect(x, y, w, h);
+        }
+        ctx.restore();
+
+        // Outer hairline border
+        drawRoundedRectPath(ctx, x, y, w, h, r);
+        ctx.strokeStyle = border;
+        ctx.lineWidth = borderWidth;
+        ctx.stroke();
+
+        // Top specular rim highlight
+        const rim = ctx.createLinearGradient(x + r, y, x + w - r, y);
+        rim.addColorStop(0, 'rgba(255, 255, 255, 0)');
+        rim.addColorStop(0.25, topSpecular);
+        rim.addColorStop(0.75, topSpecular);
+        rim.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.strokeStyle = rim;
+        ctx.lineWidth = 1.4;
+        ctx.beginPath();
+        ctx.moveTo(x + r + 8, y + 0.8);
+        ctx.lineTo(x + w - r - 8, y + 0.8);
+        ctx.stroke();
+
+        ctx.restore();
+      }
+
+      function wrapParagraph(ctx, text, maxW) {
+        const words = String(text || '').trim().split(/\s+/);
+        const lines = [];
+        let cur = '';
+        for (const w of words) {
+          if (!w) continue;
+          const next = cur ? `${cur} ${w}` : w;
+          if (ctx.measureText(next).width <= maxW || !cur) {
+            cur = next;
+          } else {
+            lines.push(cur);
+            cur = w;
+          }
+        }
+        if (cur) lines.push(cur);
+        return lines;
+      }
+
+      function layoutQuestion(ctx, text, maxW, fontSize) {
+        const paras = String(text || '').split(/\r?\n/).map((p) => p.trim()).filter(Boolean);
+        const isMulti = paras.length > 1;
+        const lineStep = fontSize * (isMulti ? 1.38 : 1.42);
+        const items = [];
+        let y = 0;
+
+        paras.forEach((p, idx) => {
+          const m = p.match(/^(\d+[\.\)]\s+)(.+)$/);
+          if (m) {
+            const prefix = m[1];
+            const body = m[2];
+            ctx.font = `800 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const pw = ctx.measureText(prefix).width + 6;
+            ctx.font = `600 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const lines = wrapParagraph(ctx, body, maxW - pw - 18);
+            if (idx > 0) y += fontSize * 0.24;
+            lines.forEach((ln, li) => {
+              items.push({ text: ln, prefix: li === 0 ? prefix : '', indent: 18, textIndent: 18 + pw, y, weight: 600, isStmt: true });
+              y += lineStep;
+            });
+          } else {
+            const isClosing = isMulti && idx === paras.length - 1;
+            ctx.font = `700 ${fontSize}px "Plus Jakarta Sans", sans-serif`;
+            const lines = wrapParagraph(ctx, p, maxW);
+            if (idx > 0) y += fontSize * 0.34;
+            lines.forEach((ln) => {
+              items.push({ text: ln, prefix: '', indent: 0, textIndent: 0, y, weight: 700, isStmt: false, isClosing });
+              y += lineStep;
+            });
+          }
+        });
+        return { items, totalHeight: y, lineStep, isMulti };
+      }
+
+      function fitQuestion(ctx, text, maxW, maxH) {
+        for (let fs = 35; fs >= 20; fs--) {
+          const lay = layoutQuestion(ctx, text, maxW, fs);
+          if (lay.totalHeight <= maxH) return { ...lay, fontSize: fs };
+        }
+        return { ...layoutQuestion(ctx, text, maxW, 19), fontSize: 19 };
+      }
+
+      function fitWrappedText(ctx, text, maxW, maxH, maxF, minF, weight = 600, lineMult = 1.38) {
+        for (let fs = maxF; fs >= minF; fs--) {
+          ctx.font = `${weight} ${fs}px "Plus Jakarta Sans", sans-serif`;
+          const lines = wrapParagraph(ctx, text, maxW);
+          const h = lines.length * fs * lineMult;
+          if (h <= maxH) return { lines, fontSize: fs, lineHeight: fs * lineMult, totalHeight: h };
+        }
+        ctx.font = `${weight} ${minF}px "Plus Jakarta Sans", sans-serif`;
+        const lines = wrapParagraph(ctx, text, maxW);
+        return { lines, fontSize: minF, lineHeight: minF * lineMult, totalHeight: lines.length * minF * lineMult };
+      }
+
+      function getActiveBriefingBullet(slice) {
+        if (slice.isEndLockup || slice.phase !== 'briefing') return -1;
+        const pts = (slice.mcq.explanationPoints || []).slice(0, 3);
+        if (!pts.length) return -1;
+        const settle = 0.78;
+        if (slice.phaseTime < settle) return 0;
+        const usable = Math.max(0.8, state.explainSec - settle - 0.3);
+        const frac = clamp((slice.phaseTime - settle) / usable, 0, 0.999);
+        return Math.min(pts.length - 1, Math.floor(frac * pts.length));
+      }
+
+      /* ---------- TOP BROADCAST HUD (3-ZONE LAYOUT) ---------- */
+      function drawBroadcastHUD(ctx, slice) {
+        const W = 1920;
+        const count = state.mcqs.length;
+        const meta = getCategoryMeta(slice.mcq.category);
+
+        // Top veil for razor-sharp HUD legibility
+        const topGrad = ctx.createLinearGradient(0, 0, 0, 128);
+        topGrad.addColorStop(0, 'rgba(5, 8, 22, 0.86)');
+        topGrad.addColorStop(1, 'rgba(5, 8, 22, 0)');
+        ctx.fillStyle = topGrad;
+        ctx.fillRect(0, 0, W, 128);
+
+        // 1. TOP-LEFT: Dynamic Station & Category Pill ("STATION 01 / 20 • ECONOMY")
+        const stNum = String(slice.stationIndex + 1).padStart(2, '0');
+        const totNum = String(count).padStart(2, '0');
+        const pillText = slice.isEndLockup
+          ? `CORRIDOR COMPLETE  •  ${totNum} / ${totNum} STATIONS`
+          : `STATION ${stNum} / ${totNum}  •  ${meta.label}`;
+        ctx.font = '700 15px "JetBrains Mono", monospace';
+        const pillW = Math.min(540, ctx.measureText(pillText).width + 58);
+        const pillH = 44;
+        const px = 64, py = 40;
+
+        const arrivalSheen = (!slice.isEndLockup && slice.phase === 'arrive') ? invLerp(0.05, 0.72, slice.phaseProgress) : -1;
+        drawObsidianGlassCard(ctx, px, py, pillW, pillH, 22, {
+          fillTop: 'rgba(13, 21, 46, 0.90)',
+          fillBot: 'rgba(7, 11, 26, 0.94)',
+          border: (slice.isEndLockup ? '#10b981' : meta.accent) + '77',
+          topSpecular: 'rgba(255, 217, 125, 0.5)',
+          sheenProgress: arrivalSheen,
+          borderWidth: 1.5
+        });
+
+        ctx.save();
+        ctx.fillStyle = slice.isEndLockup ? '#34d399' : meta.accent;
+        ctx.shadowColor = ctx.fillStyle;
+        ctx.shadowBlur = 10;
+        ctx.beginPath();
+        ctx.arc(px + 24, py + pillH / 2, 5.5, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+
+        ctx.fillStyle = '#f8fafc';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(pillText, px + 40, py + pillH / 2 + 0.5);
+
+        // 2. TOP-CENTER: Sleek "20-Station Corridor Rail" Progress Bar
+        const railCenterX = W / 2 + 24;
+        const railY = 62;
+        const nodeCount = count;
+        const maxRailW = 680;
+        const gap = nodeCount > 14 ? 5 : nodeCount > 8 ? 7 : 10;
+        const activeExpand = nodeCount > 12 ? 32 : 52;
+        const baseNodeW = Math.min(48, (maxRailW - activeExpand - gap * (nodeCount - 1)) / Math.max(1, nodeCount));
+        const totalRailW = baseNodeW * nodeCount + (slice.isEndLockup ? 0 : activeExpand) + gap * (nodeCount - 1);
+
+        let curX = railCenterX - totalRailW / 2;
+        const nodeH = nodeCount > 12 ? 16 : 24;
+
+        for (let i = 0; i < nodeCount; i++) {
+          const isPast = slice.isEndLockup || i < slice.stationIndex;
+          const isActive = !slice.isEndLockup && i === slice.stationIndex;
+          const nw = isActive ? baseNodeW + activeExpand : baseNodeW;
+          const ny = railY - nodeH / 2;
+
+          drawRoundedRectPath(ctx, curX, ny, nw, nodeH, nodeH / 2);
+          if (isPast) {
+            const pGrad = ctx.createLinearGradient(curX, ny, curX + nw, ny);
+            pGrad.addColorStop(0, 'rgba(245, 185, 66, 0.34)');
+            pGrad.addColorStop(1, 'rgba(16, 185, 129, 0.38)');
+            ctx.fillStyle = pGrad;
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(52, 211, 153, 0.72)';
+            ctx.lineWidth = 1.3;
+            ctx.stroke();
+          } else if (isActive) {
+            ctx.fillStyle = 'rgba(13, 21, 46, 0.92)';
+            ctx.fill();
+
+            // Active node progress fill
+            const frac = clamp(slice.localTime / slice.stationDur, 0, 1);
+            ctx.save();
+            drawRoundedRectPath(ctx, curX, ny, nw, nodeH, nodeH / 2);
+            ctx.clip();
+            const aGrad = ctx.createLinearGradient(curX, ny, curX + nw, ny);
+            aGrad.addColorStop(0, 'rgba(245, 185, 66, 0.48)');
+            aGrad.addColorStop(1, 'rgba(16, 185, 129, 0.55)');
+            ctx.fillStyle = aGrad;
+            ctx.fillRect(curX, ny, nw * frac, nodeH);
+            ctx.restore();
+
+            ctx.shadowColor = 'rgba(245, 185, 66, 0.65)';
+            ctx.shadowBlur = 12;
+            ctx.strokeStyle = '#f5b942';
+            ctx.lineWidth = 1.8;
+            drawRoundedRectPath(ctx, curX, ny, nw, nodeH, nodeH / 2);
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+          } else {
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.45)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+
+          if (isActive || nodeCount <= 10) {
+            ctx.font = `700 ${nodeCount > 12 ? 10.5 : 12}px "JetBrains Mono", monospace`;
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillStyle = isActive ? '#fffbeb' : isPast ? '#34d399' : '#64748b';
+            ctx.fillText(String(i + 1).padStart(2, '0'), curX + nw / 2, railY + 0.5);
+          }
+
+          curX += nw + gap;
+        }
+
+        // 3. TOP-RIGHT: SwayamPrep Emblem + Wordmark + Subtle Live Phase Indicator
+        const phaseNames = {
+          arrive: 'DOCKING',
+          timer: 'THINKING',
+          reveal: 'ANSWER REVEAL',
+          briefing: 'KEY ANALYSIS',
+          glide: 'CORRIDOR GLIDE',
+          end: 'COMPLETE'
+        };
+        const phaseLabel = phaseNames[slice.phase] || 'LIVE';
+
+        const rx = W - 64;
+        ctx.textAlign = 'right';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = '#f8fafc';
+        ctx.font = '800 24px "Plus Jakarta Sans", sans-serif';
+        ctx.fillText('SWAYAMPREP', rx, 52);
+
+        // Live Phase micro-pill underneath wordmark
+        ctx.font = '700 11px "JetBrains Mono", monospace';
+        const phW = ctx.measureText(phaseLabel).width + 22;
+        drawRoundedRectPath(ctx, rx - phW, 69, phW, 20, 6);
+        ctx.fillStyle = slice.phase === 'reveal' ? 'rgba(16, 185, 129, 0.22)' : 'rgba(245, 185, 66, 0.16)';
+        ctx.fill();
+        ctx.strokeStyle = slice.phase === 'reveal' ? 'rgba(52, 211, 153, 0.45)' : 'rgba(245, 185, 66, 0.38)';
+        ctx.lineWidth = 1;
+        ctx.stroke();
+        ctx.fillStyle = slice.phase === 'reveal' ? '#34d399' : '#ffd97d';
+        ctx.textAlign = 'center';
+        ctx.fillText(phaseLabel, rx - phW / 2, 79.5);
+
+        // Emblem badge positioned cleanly left of SwayamPrep wordmark
+        const embX = rx - 196;
+        const embY = 62;
+        drawRoundedRectPath(ctx, embX - 24, embY - 24, 48, 48, 13);
+        ctx.fillStyle = 'rgba(13, 21, 46, 0.88)';
+        ctx.fill();
+        ctx.strokeStyle = 'rgba(245, 185, 66, 0.45)';
+        ctx.lineWidth = 1.4;
+        ctx.stroke();
+        drawSwayamPrepEmblem2D(ctx, embX, embY, 38, 1);
+      }
+
+      /* ---------- 32-PARTICLE GOLDEN/EMERALD REVEAL SPARKLE BURST ---------- */
+      function drawSparkleBurst(ctx, cx, cy, cardW, cardH, prog) {
+        if (prog <= 0.01 || prog >= 0.98) return;
+        const count = 32;
+        ctx.save();
+        for (let i = 0; i < count; i++) {
+          const angle = i * 2.39996 + (i % 5) * 0.12;
+          const dist = 120 + ((i * 67) % 210);
+          const life = easeOutExpo(invLerp(0, 0.88, prog));
+          const alpha = (1 - smoothstep(0.42, 0.96, prog)) * 0.96;
+
+          const px = cx + Math.cos(angle) * (cardW * 0.34 + dist * life);
+          const py = cy + Math.sin(angle) * (cardH * 0.34 + dist * life) - life * 26;
+          const sz = (3.4 + (i % 4) * 1.35) * (1 - life * 0.45);
+
+          ctx.globalAlpha = alpha;
+          ctx.fillStyle = i % 2 === 0 ? '#ffd97d' : '#34d399';
+          ctx.shadowColor = ctx.fillStyle;
+          ctx.shadowBlur = 11;
+
+          if (i % 3 === 0) {
+            ctx.save();
+            ctx.translate(px, py);
+            ctx.rotate(angle + life * 2.5);
+            ctx.fillRect(-sz * 1.1, -sz * 0.42, sz * 2.2, sz * 0.84);
+            ctx.restore();
+          } else {
+            ctx.beginPath();
+            ctx.arc(px, py, sz, 0, Math.PI * 2);
+            ctx.fill();
+          }
+        }
+        ctx.restore();
+      }
+
+      /* ---------- 5-PHASE STATION CHOREOGRAPHY OVERLAY ---------- */
+      function drawStationMotionGraphics(ctx, slice) {
+        const mcq = slice.mcq;
+        const meta = getCategoryMeta(mcq.category);
+        const options = (mcq.options || ['Option A', 'Option B', 'Option C', 'Option D']).slice(0, 4);
+        const correctIdx = clamp(Number(mcq.correctIndex) || 0, 0, 3);
+        const letters = ['A', 'B', 'C', 'D'];
+
+        // Phase progression factors
+        const arriveP = slice.phase === 'arrive' ? slice.phaseProgress : 1;
+        const timerActive = slice.phase === 'timer';
+        const timerP = slice.phase === 'arrive' ? 0 : slice.phase === 'timer' ? slice.phaseProgress : 1;
+        const revealP = slice.phaseIndex < 2 ? 0 : slice.phase === 'reveal' ? slice.phaseProgress : 1;
+        const isBriefOrGlide = slice.phaseIndex >= 3;
+
+        // Continuous Fluid Morph from Question+Options (0) -> Explanation Briefing (1)
+        let morph = 0;
+        if (slice.phase === 'briefing') {
+          morph = easeInOutQuart(invLerp(0.0, 0.82, slice.phaseTime));
+        } else if (slice.phase === 'glide') {
+          morph = 1;
+        }
+
+        // Phase 5 Corridor Glide Staggered Exit (Screen opens cleanly to 3D runway!)
+        const glideOut = slice.phase === 'glide' ? easeInOutQuart(invLerp(0.0, 0.42, slice.phaseProgress)) : 0;
+        const exitAlpha = 1 - smoothstep(0.05, 0.36, slice.phase === 'glide' ? slice.phaseProgress : 0);
+
+        // --- CORRIDOR GLIDE FLOATING DESTINATION BANNER (Shows mid-glide!) ---
+        if (slice.phase === 'glide' && slice.stationIndex < state.mcqs.length - 1) {
+          const nextNum = String(slice.stationIndex + 2).padStart(2, '0');
+          const nextCat = getCategoryMeta(state.mcqs[slice.stationIndex + 1].category);
+          const bannerIn = Math.sin(invLerp(0.22, 0.88, slice.phaseProgress) * Math.PI);
+          if (bannerIn > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = bannerIn;
+            const bw = 460, bh = 74;
+            const bx = 960 - bw / 2;
+            const by = 928 + (1 - bannerIn) * 18;
+            drawObsidianGlassCard(ctx, bx, by, bw, bh, 37, {
+              fillTop: 'rgba(13, 21, 46, 0.86)',
+              fillBot: 'rgba(5, 8, 22, 0.92)',
+              border: 'rgba(245, 185, 66, 0.55)',
+              topSpecular: 'rgba(255, 217, 125, 0.65)',
+              borderWidth: 1.5
+            });
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.font = '700 12px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#f5b942';
+            ctx.fillText('APPROACHING NEXT MONOLITH', 960, by + 25);
+            ctx.font = '800 22px "Plus Jakarta Sans", sans-serif';
+            ctx.fillStyle = '#f8fafc';
+            ctx.fillText(`STATION ${nextNum}  •  ${nextCat.label}`, 960, by + 51);
+            ctx.restore();
+          }
+        }
+
+        if (exitAlpha <= 0.005) return;
+
+        // =================================================================
+        // A. LIQUID GLASS QUESTION CARD -> COMPACT CONTEXT HEADER
+        // =================================================================
+        const stageX = 104;
+        const stageW = 1480; // Leaves artful breathing room on the right so the glowing 3D station monolith shines!
+
+        const qFit = fitQuestion(ctx, mcq.question, stageW - 180, 360);
+        const qBaseH = clamp(qFit.totalHeight + 106, 246, 438);
+        const qBaseY = 146;
+        const qCompactY = 124;
+        const qCompactH = 88;
+
+        const arriveSpring = springOut(invLerp(0.0, 0.85, arriveP), 6.2, 7.2);
+        const qY = lerp(qBaseY + (1 - arriveSpring) * 72, qCompactY, morph) - glideOut * 95;
+        const qH = lerp(qBaseH, qCompactH, morph);
+        const qAlpha = clamp(arriveP * 3.2, 0, 1) * exitAlpha;
+        const qScale = lerp(0.955, 1.0, arriveSpring);
+
+        if (qAlpha > 0.005) {
+          ctx.save();
+          ctx.globalAlpha = qAlpha;
+          const qcx = stageX + stageW / 2, qcy = qY + qH / 2;
+          ctx.translate(qcx, qcy);
+          ctx.scale(qScale, qScale);
+          ctx.translate(-qcx, -qcy);
+
+          drawObsidianGlassCard(ctx, stageX, qY, stageW, qH, lerp(24, 18, morph), {
+            fillTop: 'rgba(13, 21, 46, 0.84)',
+            fillBot: 'rgba(6, 10, 24, 0.92)',
+            border: 'rgba(148, 163, 184, 0.25)',
+            topSpecular: 'rgba(255, 217, 125, 0.58)',
+            sheenProgress: slice.phase === 'arrive' ? invLerp(0.15, 0.8, arriveP) : -1,
+            borderWidth: 1.6
+          });
+
+          // Vertical Dawn Gold Accent Spine
+          const pad = lerp(24, 15, morph);
+          drawRoundedRectPath(ctx, stageX + 20, qY + pad, 6, qH - pad * 2, 3);
+          const barG = ctx.createLinearGradient(0, qY, 0, qY + qH);
+          barG.addColorStop(0, '#ffd97d');
+          barG.addColorStop(0.5, '#f5b942');
+          barG.addColorStop(1, '#d97706');
+          ctx.fillStyle = barG;
+          ctx.fill();
+
+          // Full Question Lines (Line-by-Line Vertical Masked Reveal)
+          const fullAlpha = 1 - smoothstep(0.08, 0.45, morph);
+          if (fullAlpha > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = qAlpha * fullAlpha;
+            ctx.font = '700 13px "JetBrains Mono", monospace';
+            ctx.fillStyle = meta.accent;
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText(`STATION ${String(slice.stationIndex + 1).padStart(2, '0')}  //  ${meta.label}`, stageX + 50, qY + 25);
+
+            const startY = qY + 56 + Math.max(0, (qBaseH - 106 - qFit.totalHeight) / 2);
+            qFit.items.forEach((it, li) => {
+              const lr = easeOutCubic(invLerp(0.16 + li * 0.075, 0.50 + li * 0.075, arriveP));
+              if (lr <= 0.005) return;
+              const dy = startY + it.y;
+              ctx.save();
+              ctx.beginPath();
+              ctx.rect(stageX + 42, dy - 6, stageW - 155, qFit.lineStep + 10);
+              ctx.clip();
+              const sy = (1 - lr) * 26;
+              ctx.globalAlpha = qAlpha * fullAlpha * lr;
+              ctx.textBaseline = 'top';
+              ctx.textAlign = 'left';
+
+              if (it.prefix) {
+                ctx.font = `800 ${qFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+                ctx.fillStyle = '#f5b942';
+                ctx.fillText(it.prefix, stageX + 50 + it.indent, dy + sy);
+              }
+              ctx.font = `${it.weight} ${qFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+              ctx.fillStyle = it.isClosing ? '#ffd97d' : it.isStmt ? '#e2e8f0' : '#f8fafc';
+              ctx.fillText(it.text, stageX + 50 + it.textIndent, dy + sy);
+              ctx.restore();
+            });
+            ctx.restore();
+          }
+
+          // Compact Context Header (in Phase 4 Briefing)
+          const compAlpha = smoothstep(0.42, 0.84, morph);
+          if (compAlpha > 0.01) {
+            ctx.save();
+            ctx.globalAlpha = qAlpha * compAlpha;
+            const cleanQ = String(mcq.question || '').replace(/\s+/g, ' ').trim();
+            const cFit = fitWrappedText(ctx, cleanQ, stageW - 90, 58, 21, 16, 600, 1.32);
+            const show = cFit.lines.slice(0, 2);
+            if (cFit.lines.length > 2) show[1] = show[1].replace(/\s+\S*$/, '') + '…';
+            ctx.font = `600 ${cFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = '#e2e8f0';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const th = show.length * cFit.lineHeight;
+            const y0 = qY + qH / 2 - th / 2 + cFit.lineHeight / 2;
+            show.forEach((ln, li) => ctx.fillText(ln, stageX + 46, y0 + li * cFit.lineHeight));
+            ctx.restore();
+          }
+
+          // Dawn Gold Hairline Laser Timer + Minimal Corner Radial Countdown Ring
+          const timerVis = (timerActive ? 1 : slice.phase === 'reveal' ? 1 - smoothstep(0, 0.25, revealP) : 0) * (1 - morph);
+          if (timerVis > 0.01) {
+            const remFrac = clamp(1 - timerP, 0, 1);
+            const remSec = Math.max(0, state.timerSec * remFrac);
+            const urgent = remSec <= 1.5 && timerActive;
+            const pulse = urgent ? 0.5 + 0.5 * Math.sin(slice.phaseTime * 17) : 0;
+
+            ctx.save();
+            ctx.globalAlpha = qAlpha * timerVis;
+
+            // Hairline laser rail at bottom edge
+            const lx = stageX + 24, ly = qY + qH - 7, lw = stageW - 48;
+            drawRoundedRectPath(ctx, lx, ly, lw, 4, 2);
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.16)';
+            ctx.fill();
+
+            if (remFrac > 0.002) {
+              const bw = lw * remFrac;
+              const bg = ctx.createLinearGradient(lx, ly, lx + bw, ly);
+              bg.addColorStop(0, urgent ? '#f59e0b' : '#f5b942');
+              bg.addColorStop(1, urgent ? '#fb7185' : '#ffd97d');
+              ctx.shadowColor = urgent ? 'rgba(245, 158, 11, 0.95)' : 'rgba(245, 185, 66, 0.78)';
+              ctx.shadowBlur = 12 + pulse * 10;
+              drawRoundedRectPath(ctx, lx, ly, bw, 4, 2);
+              ctx.fillStyle = bg;
+              ctx.fill();
+
+              ctx.fillStyle = '#ffffff';
+              ctx.beginPath();
+              ctx.arc(lx + bw, ly + 2, 3.8 + pulse * 1.8, 0, Math.PI * 2);
+              ctx.fill();
+              ctx.shadowBlur = 0;
+            }
+
+            // Minimal Corner Radial Countdown Ring
+            const rx = stageX + stageW - 56, ry = qY + 54, rad = 28;
+            ctx.beginPath();
+            ctx.arc(rx, ry, rad, 0, Math.PI * 2);
+            ctx.fillStyle = 'rgba(5, 8, 22, 0.76)';
+            ctx.fill();
+            ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+            ctx.lineWidth = 3.5;
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(rx, ry, rad, -Math.PI / 2, -Math.PI / 2 + Math.PI * 2 * remFrac);
+            ctx.strokeStyle = urgent ? '#f59e0b' : '#f5b942';
+            ctx.lineWidth = 3.8;
+            ctx.lineCap = 'round';
+            ctx.shadowColor = urgent ? 'rgba(245, 158, 11, 0.95)' : 'rgba(245, 185, 66, 0.65)';
+            ctx.shadowBlur = 10 + pulse * 8;
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+
+            ctx.fillStyle = urgent ? '#fef3c7' : '#f8fafc';
+            ctx.font = '700 20px "JetBrains Mono", monospace';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(String(Math.ceil(remSec)), rx, ry + 1);
+            ctx.restore();
+          }
+          ctx.restore();
+        }
+
+        // =================================================================
+        // B. 2x2 GLASS OPTION TILES + DOPAMINE REVEAL + MORPH TO BANNER
+        // =================================================================
+        const gridTop = qBaseY + qBaseH + 30;
+        const gridBot = 1002;
+        const gapX = 26, gapY = 22;
+        const optW = (stageW - gapX) / 2;
+        const optH = clamp((gridBot - gridTop - gapY) / 2, 146, 186);
+
+        const banX = stageX, banY = qCompactY + qCompactH + 16, banW = stageW, banH = 82;
+
+        // Render wrong options first, winning option last so it layers cleanly above
+        const order = [0, 1, 2, 3].sort((a, b) => (a === correctIdx ? 1 : b === correctIdx ? -1 : a - b));
+
+        order.forEach((idx) => {
+          const isCorrect = idx === correctIdx;
+          const col = idx % 2, row = Math.floor(idx / 2);
+
+          // Crisp 85ms stagger cascade starting at transition into Phase 2
+          const delay = idx * 0.085;
+          let cT = 0;
+          if (slice.phase === 'arrive') {
+            cT = invLerp(PHASE_ARRIVE_SEC - 0.16 + delay, PHASE_ARRIVE_SEC + 0.34 + delay, slice.localTime);
+          } else {
+            cT = invLerp(delay - 0.12, delay + 0.42, slice.phaseTime + (slice.phaseIndex > 1 ? 2 : 0));
+          }
+          const enterSp = springOut(cT, 6.2, 7.6);
+          if (enterSp <= 0.005) return;
+
+          const bx = stageX + col * (optW + gapX);
+          const by = gridTop + row * (optH + gapY);
+
+          let x = bx;
+          let y = by + (1 - enterSp) * 42;
+          let w = optW;
+          let h = optH;
+          let scale = lerp(0.94, 1.0, enterSp);
+          let alpha = clamp(cT * 2.5, 0, 1) * exitAlpha;
+
+          const revSp = springOut(invLerp(0, 0.42, revealP), 5.6, 7.8);
+          if (!isCorrect) {
+            if (revealP > 0) {
+              alpha *= lerp(1.0, 0.26, easeOutCubic(invLerp(0, 0.35, revealP)));
+              scale *= lerp(1.0, 0.96, revSp);
+              x += (col === 0 ? -10 : 10) * revSp;
+              y += 8 * revSp;
+            }
+            if (morph > 0) {
+              const out = easeInOutQuart(invLerp(0, 0.55, morph));
+              alpha *= (1 - out);
+              y += out * 54;
+            }
+          } else {
+            if (revealP > 0) {
+              scale *= lerp(1.0, 1.03, revSp * (1 - morph));
+            }
+            if (morph > 0) {
+              x = lerp(bx, banX, morph);
+              y = lerp(by, banY, morph);
+              w = lerp(optW, banW, morph);
+              h = lerp(optH, banH, morph);
+            }
+            y -= glideOut * 72;
+          }
+
+          if (alpha <= 0.005) return;
+
+          ctx.save();
+          ctx.globalAlpha = alpha;
+          const cx = x + w / 2, cy = y + h / 2;
+          ctx.translate(cx, cy);
+          ctx.scale(scale, scale);
+          ctx.translate(-cx, -cy);
+
+          const isLit = isCorrect && revealP > 0.01;
+          const litU = isCorrect ? easeOutCubic(invLerp(0, 0.3, revealP)) : 0;
+
+          drawObsidianGlassCard(ctx, x, y, w, h, lerp(20, 16, morph), {
+            fillTop: isLit
+              ? `rgba(${Math.round(lerp(13, 10, litU))}, ${Math.round(lerp(21, 48, litU))}, ${Math.round(lerp(46, 44, litU))}, 0.90)`
+              : 'rgba(13, 21, 46, 0.82)',
+            fillBot: isLit
+              ? `rgba(${Math.round(lerp(6, 7, litU))}, ${Math.round(lerp(10, 29, litU))}, ${Math.round(lerp(24, 30, litU))}, 0.95)`
+              : 'rgba(6, 10, 24, 0.91)',
+            border: isLit ? 'rgba(52, 211, 153, 0.88)' : 'rgba(148, 163, 184, 0.22)',
+            topSpecular: isLit ? 'rgba(255, 217, 125, 0.85)' : 'rgba(248, 250, 252, 0.28)',
+            glowColor: isLit ? 'rgba(16, 185, 129, 0.44)' : null,
+            glowBlur: isLit ? 36 : 0,
+            sheenProgress: isCorrect && slice.phase === 'reveal' ? invLerp(0, 0.56, revealP) : -1,
+            borderWidth: isLit ? 2.4 : 1.4
+          });
+
+          // Emerald-to-Gold Specular Border Sweep on Correct Option
+          if (isLit) {
+            const bg = ctx.createLinearGradient(x, y, x + w, y + h);
+            bg.addColorStop(0, '#10b981');
+            bg.addColorStop(0.5, '#f5b942');
+            bg.addColorStop(1, '#34d399');
+            drawRoundedRectPath(ctx, x, y, w, h, lerp(20, 16, morph));
+            ctx.strokeStyle = bg;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+          }
+
+          // Letter Badge (A, B, C, D)
+          const bSize = lerp(52, 44, morph);
+          const lbx = x + lerp(24, 20, morph);
+          const lby = y + h / 2 - bSize / 2;
+          drawRoundedRectPath(ctx, lbx, lby, bSize, bSize, 13);
+          if (isLit) {
+            const lg = ctx.createLinearGradient(lbx, lby, lbx + bSize, lby + bSize);
+            lg.addColorStop(0, '#10b981');
+            lg.addColorStop(1, '#059669');
+            ctx.fillStyle = lg;
+          } else {
+            ctx.fillStyle = 'rgba(30, 41, 59, 0.92)';
+          }
+          ctx.fill();
+          ctx.strokeStyle = isLit ? '#ffd97d' : 'rgba(148, 163, 184, 0.28)';
+          ctx.lineWidth = 1.4;
+          ctx.stroke();
+
+          ctx.fillStyle = isLit ? '#ffffff' : '#f5b942';
+          ctx.font = `800 ${Math.round(lerp(23, 20, morph))}px "JetBrains Mono", monospace`;
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(letters[idx], lbx + bSize / 2, lby + bSize / 2 + 1);
+
+          // Option Copy
+          const textX = lbx + bSize + 20;
+          const rPad = isLit ? (morph > 0.4 ? 210 : 162) : 26;
+          const availW = Math.max(160, w - (textX - x) - rPad);
+
+          if (isCorrect && morph > 0.45) {
+            const bFade = smoothstep(0.45, 0.85, morph);
+            ctx.save();
+            ctx.globalAlpha = alpha * bFade;
+            ctx.font = '700 11.5px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#34d399';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'top';
+            ctx.fillText('CORRECT ANSWER', textX, y + 14);
+
+            const fitB = fitWrappedText(ctx, options[idx], availW, 36, 24, 17, 700, 1.2);
+            ctx.font = `700 ${fitB.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(fitB.lines.join(' '), textX, y + 34);
+            ctx.restore();
+          }
+
+          if (!isCorrect || morph < 0.72) {
+            const oFade = isCorrect ? 1 - smoothstep(0.32, 0.68, morph) : 1;
+            ctx.save();
+            ctx.globalAlpha = alpha * oFade;
+            const fitO = fitWrappedText(ctx, options[idx], availW, h - 30, 25, 17, isLit ? 700 : 600, 1.32);
+            ctx.font = `${isLit ? 700 : 600} ${fitO.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = isLit ? '#ffffff' : '#f1f5f9';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            const yTop = y + h / 2 - fitO.totalHeight / 2 + fitO.lineHeight / 2;
+            fitO.lines.forEach((ln, li) => ctx.fillText(ln, textX, yTop + li * fitO.lineHeight));
+            ctx.restore();
+          }
+
+          // Animated "CORRECT" Checkmark Badge
+          if (isLit) {
+            const pop = springOut(invLerp(0.05, 0.44, revealP), 5.4, 8.0);
+            ctx.save();
+            const pw = 132, ph = 38;
+            const ppx = x + w - pw - 22, ppy = y + h / 2 - ph / 2;
+            ctx.translate(ppx + pw / 2, ppy + ph / 2);
+            ctx.scale(pop, pop);
+            ctx.translate(-(ppx + pw / 2), -(ppy + ph / 2));
+
+            drawRoundedRectPath(ctx, ppx, ppy, pw, ph, 19);
+            ctx.fillStyle = 'rgba(16, 185, 129, 0.24)';
+            ctx.fill();
+            ctx.strokeStyle = '#34d399';
+            ctx.lineWidth = 1.6;
+            ctx.stroke();
+
+            ctx.fillStyle = '#10b981';
+            ctx.beginPath(); ctx.arc(ppx + 20, ppy + ph / 2, 11, 0, Math.PI * 2); ctx.fill();
+
+            ctx.strokeStyle = '#ffffff';
+            ctx.lineWidth = 2.4;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            ctx.beginPath();
+            ctx.moveTo(ppx + 15.5, ppy + ph / 2 + 0.5);
+            ctx.lineTo(ppx + 19, ppy + ph / 2 + 4);
+            ctx.lineTo(ppx + 25.5, ppy + ph / 2 - 4);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ecfdf5';
+            ctx.font = '800 13px "JetBrains Mono", monospace';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('CORRECT', ppx + 38, ppy + ph / 2 + 0.5);
+            ctx.restore();
+          }
+
+          ctx.restore();
+
+          // 32-Particle Golden/Emerald Sparkle Burst over winning option
+          if (isCorrect && slice.phase === 'reveal') {
+            drawSparkleBurst(ctx, cx, cy, w, h, revealP);
+          }
+        });
+
+        // =================================================================
+        // C. PHASE 4: STRUCTURED BRIEFING PANEL (KEY ANALYSIS + EXAM KEY)
+        // =================================================================
+        if (isBriefOrGlide && morph > 0.14) {
+          const panelTop = banY + banH + 22; // 332
+          const panelH = 1002 - panelTop;    // 670
+          const panelGap = 24;
+          const mainW = 918;                 // ~62% Key Analysis
+          const sideW = stageW - mainW - panelGap; // 538 (~36% Exam Key + Quick Recall)
+          const sideX = stageX + mainW + panelGap;
+
+          const bTime = slice.phase === 'briefing' ? slice.phaseTime : state.explainSec;
+          const mIn = springOut(invLerp(0.16, 0.88, bTime), 6.2, 7.2);
+          const sIn = springOut(invLerp(0.28, 1.00, bTime), 6.2, 7.2);
+
+          // 1) Main Glass Card: KEY ANALYSIS (3 progressive voiceover-synced bullets)
+          const mAlpha = clamp(invLerp(0.16, 0.46, bTime), 0, 1) * exitAlpha;
+          if (mAlpha > 0.005) {
+            const mx = stageX - glideOut * 75;
+            const my = panelTop + (1 - mIn) * 66 + glideOut * 45;
+            ctx.save();
+            ctx.globalAlpha = mAlpha;
+
+            drawObsidianGlassCard(ctx, mx, my, mainW, panelH, 24, {
+              fillTop: 'rgba(13, 21, 46, 0.86)',
+              fillBot: 'rgba(6, 10, 24, 0.94)',
+              border: 'rgba(148, 163, 184, 0.24)',
+              topSpecular: 'rgba(56, 189, 248, 0.48)',
+              sheenProgress: slice.phase === 'briefing' ? invLerp(0.2, 0.92, bTime) : -1,
+              borderWidth: 1.5
+            });
+
+            ctx.fillStyle = '#38bdf8';
+            ctx.beginPath(); ctx.arc(mx + 34, my + 38, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '700 13.5px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#94a3b8';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('KEY ANALYSIS  •  PROGRESSIVE BRIEFING', mx + 50, my + 39);
+
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+            ctx.fillRect(mx + 26, my + 64, mainW - 52, 1.2);
+
+            const pts = (mcq.explanationPoints || ['Detailed analysis loaded automatically.']).slice(0, 3);
+            const activeBullet = getActiveBriefingBullet(slice);
+            const availH = panelH - 96;
+            const slotGap = 16;
+            const slotH = (availH - slotGap * (pts.length - 1)) / pts.length;
+
+            pts.forEach((pt, pi) => {
+              const sy = my + 80 + pi * (slotH + slotGap);
+              const isFocus = pi === activeBullet;
+              const isPast = pi < activeBullet;
+              const pEnter = easeOutCubic(invLerp(0.42 + pi * 0.16, 0.92 + pi * 0.16, bTime));
+
+              ctx.save();
+              ctx.globalAlpha = mAlpha * pEnter;
+              const slide = (1 - pEnter) * 18;
+
+              drawRoundedRectPath(ctx, mx + 24, sy + slide, mainW - 48, slotH, 16);
+              if (isFocus) {
+                const ag = ctx.createLinearGradient(mx + 24, sy, mx + mainW - 24, sy + slotH);
+                ag.addColorStop(0, 'rgba(245, 185, 66, 0.14)');
+                ag.addColorStop(1, 'rgba(16, 185, 129, 0.08)');
+                ctx.fillStyle = ag;
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(245, 185, 66, 0.46)';
+                ctx.lineWidth = 1.4;
+                ctx.stroke();
+
+                ctx.shadowColor = 'rgba(245, 185, 66, 0.85)';
+                ctx.shadowBlur = 10;
+                drawRoundedRectPath(ctx, mx + 24, sy + slide + 18, 4.5, slotH - 36, 3);
+                ctx.fillStyle = '#f5b942';
+                ctx.fill();
+                ctx.shadowBlur = 0;
+              } else {
+                ctx.fillStyle = 'rgba(15, 23, 42, 0.48)';
+                ctx.fill();
+                ctx.strokeStyle = 'rgba(148, 163, 184, 0.11)';
+                ctx.lineWidth = 1;
+                ctx.stroke();
+              }
+
+              const nbx = mx + 44, nby = sy + slide + slotH / 2 - 20;
+              drawRoundedRectPath(ctx, nbx, nby, 40, 40, 11);
+              ctx.fillStyle = isFocus ? '#f5b942' : isPast ? 'rgba(16, 185, 129, 0.24)' : 'rgba(30, 41, 59, 0.88)';
+              ctx.fill();
+              ctx.fillStyle = isFocus ? '#050816' : isPast ? '#34d399' : '#64748b';
+              ctx.font = '800 15px "JetBrains Mono", monospace';
+              ctx.textAlign = 'center';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(`0${pi + 1}`, nbx + 20, nby + 20.5);
+
+              const fitP = fitWrappedText(ctx, pt, mainW - 138, slotH - 28, 23, 17, isFocus ? 600 : 500, 1.38);
+              ctx.font = `${isFocus ? 600 : 500} ${fitP.fontSize}px "Plus Jakarta Sans", sans-serif`;
+              ctx.fillStyle = isFocus ? '#ffffff' : isPast ? '#cbd5e1' : '#94a3b8';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              const ty0 = sy + slide + slotH / 2 - fitP.totalHeight / 2 + fitP.lineHeight / 2;
+              fitP.lines.forEach((ln, li) => ctx.fillText(ln, nbx + 54, ty0 + li * fitP.lineHeight));
+              ctx.restore();
+            });
+            ctx.restore();
+          }
+
+          // 2) Side Gold-Accent Card: EXAM KEY + QUICK RECALL PILLS
+          const sAlpha = clamp(invLerp(0.28, 0.58, bTime), 0, 1) * exitAlpha;
+          if (sAlpha > 0.005) {
+            const sx = sideX + glideOut * 80;
+            const sy = panelTop + (1 - sIn) * 66 + glideOut * 45;
+            ctx.save();
+            ctx.globalAlpha = sAlpha;
+
+            drawObsidianGlassCard(ctx, sx, sy, sideW, panelH, 24, {
+              fillTop: 'rgba(38, 28, 12, 0.74)',
+              fillBot: 'rgba(10, 16, 36, 0.94)',
+              border: 'rgba(245, 185, 66, 0.48)',
+              topSpecular: 'rgba(255, 217, 125, 0.78)',
+              glowColor: 'rgba(245, 185, 66, 0.16)',
+              glowBlur: 28,
+              sheenProgress: slice.phase === 'briefing' ? invLerp(0.36, 1.1, bTime) : -1,
+              borderWidth: 1.6
+            });
+
+            // Header
+            ctx.fillStyle = '#f5b942';
+            ctx.beginPath(); ctx.arc(sx + 34, sy + 38, 5, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '700 13.5px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#ffd97d';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('EXAM KEY  •  HIGH-YIELD FACT', sx + 50, sy + 39);
+
+            ctx.fillStyle = 'rgba(245, 185, 66, 0.18)';
+            ctx.fillRect(sx + 26, sy + 64, sideW - 52, 1.2);
+
+            // Hero Bold Exam Stat
+            const statStr = String(mcq.examKeyStat || 'HIGH-YIELD');
+            let sf = 54;
+            ctx.font = `800 ${sf}px "Plus Jakarta Sans", sans-serif`;
+            while (ctx.measureText(statStr).width > sideW - 64 && sf > 26) {
+              sf -= 2;
+              ctx.font = `800 ${sf}px "Plus Jakarta Sans", sans-serif`;
+            }
+            const sg = ctx.createLinearGradient(sx + 32, sy + 100, sx + sideW - 32, sy + 180);
+            sg.addColorStop(0, '#ffffff');
+            sg.addColorStop(0.55, '#ffd97d');
+            sg.addColorStop(1, '#f5b942');
+            ctx.shadowColor = 'rgba(245, 185, 66, 0.35)';
+            ctx.shadowBlur = 16;
+            ctx.fillStyle = sg;
+            ctx.textBaseline = 'middle';
+            ctx.fillText(statStr, sx + 32, sy + 148);
+            ctx.shadowBlur = 0;
+
+            // Golden accent rule
+            drawRoundedRectPath(ctx, sx + 32, sy + 198, 92, 4.5, 2.5);
+            ctx.fillStyle = '#f5b942';
+            ctx.fill();
+
+            // Exam Key Detail Paragraph
+            const detFit = fitWrappedText(ctx, mcq.examKeyDetail || 'Key static & current affairs anchor.', sideW - 64, 150, 23, 17, 600, 1.44);
+            ctx.font = `600 ${detFit.fontSize}px "Plus Jakarta Sans", sans-serif`;
+            ctx.fillStyle = '#f1f5f9';
+            ctx.textBaseline = 'top';
+            detFit.lines.forEach((ln, li) => ctx.fillText(ln, sx + 32, sy + 224 + li * detFit.lineHeight));
+
+            // QUICK RECALL Section at Bottom of Side Card
+            const recY = sy + panelH - 224;
+            ctx.fillStyle = 'rgba(148, 163, 184, 0.15)';
+            ctx.fillRect(sx + 26, recY, sideW - 52, 1.2);
+
+            ctx.fillStyle = '#34d399';
+            ctx.beginPath(); ctx.arc(sx + 34, recY + 32, 4.5, 0, Math.PI * 2); ctx.fill();
+            ctx.font = '700 13px "JetBrains Mono", monospace';
+            ctx.fillStyle = '#6ee7b7';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('QUICK RECALL KEYWORDS', sx + 48, recY + 33);
+
+            // Stacked / Wrapping Sleek Keyword Pills
+            const tags = (mcq.tags || ['Current Affairs', 'UPSC', 'Prelims']).slice(0, 4);
+            let tx = sx + 32, ty = recY + 62;
+            ctx.font = '700 14px "JetBrains Mono", monospace';
+            tags.forEach((tg) => {
+              const txt = `# ${String(tg).toUpperCase()}`;
+              const tw = ctx.measureText(txt).width + 28;
+              if (tx + tw > sx + sideW - 24) {
+                tx = sx + 32;
+                ty += 48;
+              }
+              drawRoundedRectPath(ctx, tx, ty, tw, 36, 11);
+              ctx.fillStyle = 'rgba(16, 185, 129, 0.14)';
+              ctx.fill();
+              ctx.strokeStyle = 'rgba(52, 211, 153, 0.42)';
+              ctx.lineWidth = 1.2;
+              ctx.stroke();
+
+              ctx.fillStyle = '#ecfdf5';
+              ctx.textAlign = 'left';
+              ctx.textBaseline = 'middle';
+              ctx.fillText(txt, tx + 14, ty + 18.5);
+              tx += tw + 12;
+            });
+
+            ctx.restore();
+          }
+        }
+      }
+
+      /* ---------- 3.0s SWAYAMPREP CORRIDOR END LOCKUP ---------- */
+      function drawEndLockup(ctx, slice) {
+        const p = slice.phaseProgress;
+        const veil = smoothstep(0.0, 0.28, p);
+        const lockP = invLerp(0.10, 0.65, p);
+        const eLock = easeOutCubic(lockP);
+
+        // Soft midnight radial backdrop so glowing 3D corridor softly frames behind lockup
+        const bg = ctx.createRadialGradient(960, 520, 60, 960, 540, 1200);
+        bg.addColorStop(0, `rgba(13, 21, 46, ${veil * 0.72})`);
+        bg.addColorStop(0.6, `rgba(5, 8, 22, ${veil * 0.84})`);
+        bg.addColorStop(1, `rgba(3, 5, 15, ${veil * 0.94})`);
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, 1920, 1080);
+
+        // Vector SwayamPrep Emblem
+        if (lockP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = eLock;
+          drawSwayamPrepEmblem2D(ctx, 960, 378, 220, clamp(lockP * 1.25, 0, 1));
+          ctx.restore();
+        }
+
+        // "20/20 COMPLETE" Badge Pill
+        const badgeP = springOut(invLerp(0.18, 0.56, p), 5.8, 7.2);
+        if (badgeP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = clamp(badgeP, 0, 1);
+          const count = state.mcqs.length;
+          const bTxt = `${count} / ${count} STATIONS COMPLETE`;
+          ctx.font = '800 18px "JetBrains Mono", monospace';
+          const bw = ctx.measureText(bTxt).width + 56;
+          const bx = 960 - bw / 2, by = 524;
+          drawRoundedRectPath(ctx, bx, by, bw, 44, 22);
+          ctx.fillStyle = 'rgba(16, 185, 129, 0.22)';
+          ctx.fill();
+          ctx.strokeStyle = '#34d399';
+          ctx.lineWidth = 1.8;
+          ctx.stroke();
+          ctx.fillStyle = '#ecfdf5';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(bTxt, 960, by + 22.5);
+          ctx.restore();
+        }
+
+        // Bold Brand Title: SWAYAMPREP
+        const titleP = easeOutCubic(invLerp(0.24, 0.62, p));
+        if (titleP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = titleP;
+          const ty = 640 + (1 - titleP) * 28;
+          const tg = ctx.createLinearGradient(640, ty - 40, 1280, ty + 40);
+          tg.addColorStop(0, '#f8fafc');
+          tg.addColorStop(0.5, '#ffd97d');
+          tg.addColorStop(1, '#f5b942');
+          ctx.font = '800 94px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.shadowColor = 'rgba(245, 185, 66, 0.42)';
+          ctx.shadowBlur = 28;
+          ctx.fillStyle = tg;
+          ctx.fillText('SWAYAMPREP', 960, ty);
+          ctx.shadowBlur = 0;
+
+          // Expanding Dawn Gold Rule
+          const rw = 310 * titleP;
+          const rg = ctx.createLinearGradient(960 - rw, 0, 960 + rw, 0);
+          rg.addColorStop(0, 'rgba(245, 185, 66, 0)');
+          rg.addColorStop(0.5, '#f5b942');
+          rg.addColorStop(1, 'rgba(245, 185, 66, 0)');
+          ctx.fillStyle = rg;
+          ctx.fillRect(960 - rw, ty + 62, rw * 2, 3);
+          ctx.restore();
+        }
+
+        // Subscribe Callout
+        const subP = easeOutCubic(invLerp(0.36, 0.72, p));
+        if (subP > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = subP;
+          ctx.fillStyle = '#e2e8f0';
+          ctx.font = '600 28px "Plus Jakarta Sans", sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText('Subscribe to SwayamPrep  •  Daily Current Affairs', 960, 748 + (1 - subP) * 18);
+
+          ctx.fillStyle = '#94a3b8';
+          ctx.font = '700 16px "JetBrains Mono", monospace';
+          ctx.fillText('UPSC  •  OPSC  •  SSC  •  CONSISTENCY COMPOUNDS', 960, 798 + (1 - subP) * 18);
+          ctx.restore();
+        }
+      }
+
+      /* =====================================================================
+       * 8. MASTER HYBRID COMPOSITOR (1920x1080 OR 1280x720)
+       * ===================================================================== */
+      function renderMasterFrame(globalTimeSec) {
+        const slice = getTimelineSlice(globalTimeSec);
+        const W = masterCanvas.width;
+        const H = masterCanvas.height;
+
+        // 1. Render 3D Architectural Corridor (Layer 1)
+        if (state.hasWebGL) {
+          updateCorridor3D(globalTimeSec, slice);
+          masterCtx.drawImage(webglCanvas, 0, 0, W, H);
+        } else {
+          drawFallbackCorridor(masterCtx, W, H, globalTimeSec);
+        }
+
+        // 2. Subtle Luxury Edge Vignette
+        const vig = masterCtx.createRadialGradient(W * 0.5, H * 0.5, W * 0.30, W * 0.5, H * 0.5, W * 0.74);
+        vig.addColorStop(0, 'rgba(5, 8, 22, 0)');
+        vig.addColorStop(1, 'rgba(3, 5, 14, 0.56)');
+        masterCtx.fillStyle = vig;
+        masterCtx.fillRect(0, 0, W, H);
+
+        // 3. Render Broadcast Motion Graphics in Normalized 1920x1080 Coordinate Space
+        masterCtx.save();
+        masterCtx.scale(W / 1920, H / 1080);
+
+        drawBroadcastHUD(masterCtx, slice);
+        if (slice.isEndLockup) {
+          drawEndLockup(masterCtx, slice);
+        } else {
+          drawStationMotionGraphics(masterCtx, slice);
+        }
+
+        // Ultra-thin bottom corridor master progress hairline
+        const frac = clamp(globalTimeSec / getTotalDuration(), 0, 1);
+        masterCtx.fillStyle = 'rgba(148, 163, 184, 0.14)';
+        masterCtx.fillRect(0, 1075, 1920, 5);
+        const pg = masterCtx.createLinearGradient(0, 0, 1920, 0);
+        pg.addColorStop(0, '#f5b942');
+        pg.addColorStop(0.55, '#38bdf8');
+        pg.addColorStop(1, '#10b981');
+        masterCtx.fillStyle = pg;
+        masterCtx.fillRect(0, 1075, 1920 * frac, 5);
+
+        masterCtx.restore();
+
+        // 4. Fire WebAudio cues
+        triggerSfxForSlice(slice);
+      }
+
+      function applyResolution(res) {
+        state.resolution = res;
+        const w = res === 1080 ? 1920 : 1280;
+        const h = res === 1080 ? 1080 : 720;
+
+        masterCanvas.width = w;
+        masterCanvas.height = h;
+        if (state.hasWebGL && renderer) {
+          webglCanvas.width = w;
+          webglCanvas.height = h;
+          renderer.setSize(w, h, false);
+          camera.aspect = w / h;
+          camera.updateProjectionMatrix();
+        }
+
+        document.getElementById('stageResBadge').textContent = `${w}×${h} HYBRID COMPOSITOR • 20 MONOLITHS`;
+        const b1080 = document.getElementById('btnRes1080');
+        const b720 = document.getElementById('btnRes720');
+        if (res === 1080) {
+          b1080.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#142042] text-dawnGold border border-dawnGold/30 transition';
+          b720.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition';
+        } else {
+          b720.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-bold bg-[#142042] text-dawnGold border border-dawnGold/30 transition';
+          b1080.className = 'px-2.5 py-1.5 rounded-[10px] text-[11px] font-mono font-semibold text-slate-400 hover:text-slate-200 transition';
+        }
+        renderMasterFrame(state.globalTime);
+      }
+
+      /* =====================================================================
+       * 9. DYNAMIC STUDIO UI (STATION JUMPERS, TIMELINE, JSON EDITOR)
+       * ===================================================================== */
+      function rebuildStationQuickJump() {
+        const bar = document.getElementById('stationQuickJump');
+        bar.innerHTML = '';
+        state.mcqs.forEach((m, i) => {
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'station-pill shrink-0 px-2 py-1 rounded-lg text-[11px] font-mono font-bold bg-deepNavy hover:bg-slate-800 text-slate-300 border border-slate-800 transition';
+          btn.title = `Station ${String(i + 1).padStart(2, '0')} • ${m.category}`;
+          btn.textContent = String(i + 1).padStart(2, '0');
+          btn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            state.globalTime = i * getStationDuration() + 0.01;
+            state.lastCueKey = '';
+            renderMasterFrame(state.globalTime);
+            syncTransportUI();
+          });
+          bar.appendChild(btn);
+        });
+      }
+
+      function rebuildTimelineTrack() {
+        const track = document.getElementById('timelineTrack');
+        track.innerHTML = '';
+        const stDur = getStationDuration();
+        const totDur = getTotalDuration();
+
+        const phaseStyles = [
+          { dur: PHASE_ARRIVE_SEC, cls: 'bg-sky-500/45' },
+          { dur: state.timerSec, cls: 'bg-amber-500/45' },
+          { dur: PHASE_REVEAL_SEC, cls: 'bg-emeraldCore/55' },
+          { dur: state.explainSec, cls: 'bg-dawnGold/45' },
+          { dur: state.glideSec, cls: 'bg-indigo-500/50' }
+        ];
+
+        state.mcqs.forEach(() => {
+          const grp = document.createElement('div');
+          grp.style.width = `${(stDur / totDur) * 100}%`;
+          grp.className = 'h-full flex border-r border-[#03050f]';
+          phaseStyles.forEach((p) => {
+            const s = document.createElement('div');
+            s.style.width = `${(p.dur / stDur) * 100}%`;
+            s.className = `h-full ${p.cls} border-r border-black/15 last:border-r-0`;
+            grp.appendChild(s);
+          });
+          track.appendChild(grp);
+        });
+
+        // End Lockup segment
+        const endSeg = document.createElement('div');
+        endSeg.style.width = `${(END_LOCKUP_SEC / totDur) * 100}%`;
+        endSeg.className = 'h-full bg-gradient-to-r from-dawnGold/55 to-emeraldGlow/55';
+        track.appendChild(endSeg);
+      }
+
+      function syncTransportUI() {
+        const total = getTotalDuration();
+        const slice = getTimelineSlice(state.globalTime);
+        const pct = clamp((state.globalTime / total) * 100, 0, 100);
+
+        document.getElementById('timelinePlayhead').style.left = `${pct}%`;
+        document.getElementById('timeCurrent').textContent = formatTimecode(state.globalTime);
+        document.getElementById('timeTotal').textContent = formatTimecode(total);
+
+        document.querySelectorAll('.station-pill').forEach((btn, idx) => {
+          const active = !slice.isEndLockup && idx === slice.stationIndex;
+          const past = slice.isEndLockup || idx < slice.stationIndex;
+          btn.classList.toggle('border-dawnGold/70', active);
+          btn.classList.toggle('bg-[#17254d]', active);
+          btn.classList.toggle('text-dawnGold', active);
+          btn.classList.toggle('text-emeraldGlow', past && !active);
+          btn.classList.toggle('border-emeraldCore/35', past && !active);
+          btn.classList.toggle('text-slate-400', !active && !past);
+          btn.classList.toggle('border-slate-800', !active && !past);
+          btn.classList.toggle('bg-deepNavy', !active);
+        });
+
+        document.querySelectorAll('.phase-btn').forEach((btn) => {
+          const match = !slice.isEndLockup && btn.dataset.phase === slice.phase;
+          btn.classList.toggle('border-dawnGold/60', match);
+          btn.classList.toggle('bg-[#18264f]', match);
+          btn.classList.toggle('border-slate-800', !match);
+          btn.classList.toggle('bg-[#0e1733]', !match);
+        });
+      }
+
+      function syncPlayPauseUI() {
+        document.getElementById('iconPause').classList.toggle('hidden', !state.playing);
+        document.getElementById('iconPlay').classList.toggle('hidden', state.playing);
+        document.getElementById('labelPlayPause').textContent = state.playing ? 'Pause' : 'Play';
+      }
+
+      function validateJsonInput(raw) {
+        const badge = document.getElementById('jsonStatusBadge');
+        try {
+          const parsed = JSON.parse(raw);
+          if (!Array.isArray(parsed) || parsed.length === 0) {
+            throw new Error('JSON must be a non-empty array of 1 to 20 MCQ objects.');
+          }
+          if (parsed.length > 20) {
+            throw new Error(`Maximum 20 stations supported (found ${parsed.length}).`);
+          }
+          parsed.forEach((it, i) => {
+            if (!it.question || typeof it.question !== 'string') throw new Error(`Station #${i + 1} needs a "question" string.`);
+            if (!Array.isArray(it.options) || it.options.length < 2) throw new Error(`Station #${i + 1} needs an "options" array.`);
+          });
+          const est = formatTimecode(parsed.length * getStationDuration() + END_LOCKUP_SEC);
+          badge.className = 'flex items-center gap-2 text-xs font-mono text-emeraldGlow';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-emeraldGlow"></span><span>Valid JSON • ${parsed.length} Station${parsed.length > 1 ? 's' : ''} • Est. Video ${est}</span>`;
+          return { ok: true, data: parsed };
+        } catch (err) {
+          badge.className = 'flex items-center gap-2 text-xs font-mono text-red-400';
+          badge.innerHTML = `<span class="w-2 h-2 rounded-full bg-red-400"></span><span>${err.message}</span>`;
+          return { ok: false, error: err.message };
+        }
+      }
+
+      function normalizeMcqs(arr) {
+        return arr.slice(0, 20).map((it) => {
+          const opts = Array.isArray(it.options) ? it.options.slice(0, 4).map(String) : ['A', 'B', 'C', 'D'];
+          while (opts.length < 4) opts.push('—');
+          return {
+            category: String(it.category || 'NATIONAL').toUpperCase(),
+            question: String(it.question || ''),
+            options: opts,
+            correctIndex: clamp(Number(it.correctIndex) || 0, 0, 3),
+            explanationPoints: Array.isArray(it.explanationPoints) && it.explanationPoints.length
+              ? it.explanationPoints.slice(0, 3).map(String)
+              : ['Core analytical explanation auto-loaded from JSON.'],
+            examKeyStat: String(it.examKeyStat || 'HIGH-YIELD'),
+            examKeyDetail: String(it.examKeyDetail || 'Key static & current affairs exam hook.'),
+            tags: Array.isArray(it.tags) && it.tags.length ? it.tags.slice(0, 4).map(String) : ['Current Affairs', 'Prelims']
+          };
+        });
+      }
+
+      /* =====================================================================
+       * 10. DUAL-SCOPE HD WEBM VIDEO EXPORTER (FULL CORRIDOR OR SINGLE MCQ)
+       * ===================================================================== */
+      async function exportVideoWebM() {
+        if (state.isExporting) return;
+        if (typeof MediaRecorder === 'undefined' || !masterCanvas.captureStream) {
+          showToast('MediaRecorder is not supported in this browser. Please use Chrome or Edge.', 'error');
+          return;
+        }
+
+        const scope = document.getElementById('selExportScope').value; // 'full' or 'single'
+        const currentSlice = getTimelineSlice(state.globalTime);
+        const stDur = getStationDuration();
+
+        const startSec = scope === 'single' ? currentSlice.stationIndex * stDur : 0;
+        const recordDur = scope === 'single' ? stDur : getTotalDuration();
+
+        const mimes = [
+          'video/webm;codecs=vp9,opus',
+          'video/webm;codecs=vp9',
+          'video/webm;codecs=vp8,opus',
+          'video/webm;codecs=vp8',
+          'video/webm'
+        ];
+        const mimeType = mimes.find((m) => MediaRecorder.isTypeSupported(m)) || '';
+        const bitrate = state.resolution === 1080 ? 15000000 : 9000000;
+
+        const wasPlaying = state.playing;
+        state.playing = false;
+        state.isExporting = true;
+        state.cancelExport = false;
+        state.lastCueKey = '';
+        syncPlayPauseUI();
+
+        const overlay = document.getElementById('renderOverlay');
+        const bar = document.getElementById('renderBar');
+        const pctEl = document.getElementById('renderPct');
+        const statEl = document.getElementById('renderStationStat');
+        const etaEl = document.getElementById('renderEta');
+        const titleEl = document.getElementById('renderTitle');
+        const subEl = document.getElementById('renderSub');
+        const btnExport = document.getElementById('btnExportVideo');
+
+        btnExport.disabled = true;
+        overlay.classList.remove('hidden');
+        titleEl.textContent = scope === 'single'
+          ? `Rendering Station ${String(currentSlice.stationIndex + 1).padStart(2, '0')} (${state.resolution}p)...`
+          : `Rendering ${state.mcqs.length}-Station Corridor (${state.resolution}p)...`;
+        subEl.textContent = `60fps ${masterCanvas.width}×${masterCanvas.height} WebGL + Broadcast UI${state.sfxEnabled ? ' + WebAudio SFX' : ''}`;
+        bar.style.width = '0%';
+        pctEl.textContent = '0%';
+
+        try {
+          const canvasStream = masterCanvas.captureStream(60);
+          const tracks = [...canvasStream.getVideoTracks()];
+          if (state.sfxEnabled && sfx.init() && sfx.streamDest) {
+            const aTracks = sfx.streamDest.stream.getAudioTracks();
+            if (aTracks.length) tracks.push(aTracks[0]);
+          }
+          const combined = new MediaStream(tracks);
+          const opts = mimeType ? { mimeType, videoBitsPerSecond: bitrate } : { videoBitsPerSecond: bitrate };
+          const recorder = new MediaRecorder(combined, opts);
+          const chunks = [];
+          recorder.ondataavailable = (e) => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+          const stopped = new Promise((res) => { recorder.onstop = res; });
+
+          state.globalTime = startSec;
+          renderMasterFrame(startSec);
+          recorder.start(250);
+
+          const perfStart = performance.now();
+          await new Promise((resolve) => {
+            function step(now) {
+              if (state.cancelExport) { resolve(); return; }
+              const elapsed = (now - perfStart) / 1000;
+              const curT = Math.min(startSec + recordDur - 0.001, startSec + elapsed);
+              state.globalTime = curT;
+              renderMasterFrame(curT);
+              syncTransportUI();
+
+              const pct = Math.min(100, Math.round((elapsed / recordDur) * 100));
+              const sl = getTimelineSlice(curT);
+              bar.style.width = `${pct}%`;
+              pctEl.textContent = `${pct}%`;
+              statEl.textContent = sl.isEndLockup
+                ? 'End Lockup'
+                : `Station ${String(sl.stationIndex + 1).padStart(2, '0')} / ${String(state.mcqs.length).padStart(2, '0')}`;
+              etaEl.textContent = `ETA: ${Math.max(0, Math.ceil(recordDur - elapsed))}s`;
+
+              if (elapsed < recordDur) {
+                requestAnimationFrame(step);
+              } else {
+                setTimeout(resolve, 90);
+              }
+            }
+            requestAnimationFrame(step);
+          });
+
+          if (recorder.state !== 'inactive') recorder.stop();
+          await stopped;
+
+          if (!state.cancelExport && chunks.length) {
+            const blob = new Blob(chunks, { type: mimeType || 'video/webm' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = scope === 'single'
+              ? `swayamprep-station-${String(currentSlice.stationIndex + 1).padStart(2, '0')}.webm`
+              : 'swayamprep-20-station-corridor.webm';
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            setTimeout(() => URL.revokeObjectURL(url), 6000);
+            showToast(`Exported ${a.download} (${(blob.size / (1024 * 1024)).toFixed(2)} MB)!`, 'success');
+          } else if (state.cancelExport) {
+            showToast('Video export cancelled.', 'info');
+          }
+        } catch (err) {
+          console.error('Export error:', err);
+          showToast(`Export failed: ${err.message}`, 'error');
+        } finally {
+          state.isExporting = false;
+          state.cancelExport = false;
+          btnExport.disabled = false;
+          overlay.classList.add('hidden');
+          state.playing = wasPlaying;
+          state.lastPerf = null;
+          syncPlayPauseUI();
+          renderMasterFrame(state.globalTime);
+        }
+      }
+
+      /* =====================================================================
+       * 11. EVENT BINDINGS & ANIMATION LOOP
+       * ===================================================================== */
+      function bindEvents() {
+        document.getElementById('headerLogoSlot').innerHTML = getHeaderLogoSVG();
+
+        const unlockAudio = () => {
+          if (state.sfxEnabled) sfx.init();
+          window.removeEventListener('pointerdown', unlockAudio);
+        };
+        window.addEventListener('pointerdown', unlockAudio);
+
+        // Play / Pause
+        document.getElementById('btnPlayPause').addEventListener('click', () => {
+          if (state.isExporting) return;
+          if (!state.playing && state.globalTime >= getTotalDuration() - 0.05) state.globalTime = 0;
+          state.playing = !state.playing;
+          state.lastPerf = null;
+          syncPlayPauseUI();
+        });
+
+        // Prev / Restart / Next
+        document.getElementById('btnPrevStation').addEventListener('click', () => {
+          if (state.isExporting) return;
+          const sl = getTimelineSlice(state.globalTime);
+          const idx = (sl.stationIndex - 1 + state.mcqs.length) % state.mcqs.length;
+          state.globalTime = idx * getStationDuration() + 0.01;
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+
+        document.getElementById('btnNextStation').addEventListener('click', () => {
+          if (state.isExporting) return;
+          const sl = getTimelineSlice(state.globalTime);
+          const idx = (sl.stationIndex + 1) % state.mcqs.length;
+          state.globalTime = idx * getStationDuration() + 0.01;
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        });
+
+        document.getElementById('btnRestart').addEventListener('click', () => {
+          if (state.isExporting) return;
+          state.globalTime = 0;
+          state.lastCueKey = '';
+          state.playing = true;
+          state.lastPerf = null;
+          syncPlayPauseUI();
+          renderMasterFrame(0);
+          syncTransportUI();
+        });
+
+        // Instant Phase Jump Buttons
+        document.querySelectorAll('.phase-btn').forEach((btn) => {
+          btn.addEventListener('click', () => {
+            if (state.isExporting) return;
+            const sl = getTimelineSlice(state.globalTime);
+            const base = sl.stationIndex * getStationDuration();
+            const b = getPhaseBounds();
+            const offsets = {
+              arrive: 0.05,
+              timer: b.t1 + 0.15,
+              reveal: b.t2 + 0.08,
+              briefing: b.t3 + 0.95,
+              glide: b.t4 + 0.05
+            };
+            state.globalTime = base + (offsets[btn.dataset.phase] || 0);
+            state.lastCueKey = '';
+            renderMasterFrame(state.globalTime);
+            syncTransportUI();
+          });
+        });
+
+        // Global Timeline Scrubber with Hover Preview
+        const track = document.getElementById('timelineTrack');
+        const tip = document.getElementById('timelineTooltip');
+        let scrubbing = false;
+
+        const seekX = (clientX) => {
+          const r = track.getBoundingClientRect();
+          const frac = clamp((clientX - r.left) / r.width, 0, 0.9999);
+          state.globalTime = frac * getTotalDuration();
+          state.lastCueKey = '';
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        };
+        track.addEventListener('pointerdown', (e) => {
+          if (state.isExporting) return;
+          scrubbing = true;
+          track.setPointerCapture(e.pointerId);
+          seekX(e.clientX);
+        });
+        track.addEventListener('pointermove', (e) => {
+          const r = track.getBoundingClientRect();
+          const frac = clamp((e.clientX - r.left) / r.width, 0, 0.9999);
+          const ht = frac * getTotalDuration();
+          const sl = getTimelineSlice(ht);
+          const pNames = { arrive: 'Arrival', timer: 'Timer', reveal: 'Reveal', briefing: 'Briefing', glide: 'Glide', end: 'End Lockup' };
+          tip.textContent = sl.isEndLockup
+            ? `End Lockup • ${formatTimecode(ht)}`
+            : `Station ${String(sl.stationIndex + 1).padStart(2, '0')} • ${pNames[sl.phase]} • ${formatTimecode(ht)}`;
+          tip.style.left = `${clamp(frac * 100, 8, 92)}%`;
+          tip.classList.remove('hidden');
+          if (scrubbing && !state.isExporting) seekX(e.clientX);
+        });
+        track.addEventListener('pointerup', () => { scrubbing = false; });
+        track.addEventListener('pointerleave', () => { scrubbing = false; tip.classList.add('hidden'); });
+
+        // Live Pacing Sliders
+        const bindSlider = (id, valId, key) => {
+          const el = document.getElementById(id);
+          el.addEventListener('input', () => {
+            const oldFrac = state.globalTime / getTotalDuration();
+            state[key] = Number(el.value);
+            document.getElementById(valId).textContent = `${state[key].toFixed(1)}s`;
+            state.globalTime = oldFrac * getTotalDuration();
+            rebuildTimelineTrack();
+            renderMasterFrame(state.globalTime);
+            syncTransportUI();
+          });
+        };
+        bindSlider('sliderTimer', 'valTimer', 'timerSec');
+        bindSlider('sliderExplain', 'valExplain', 'explainSec');
+        bindSlider('sliderGlide', 'valGlide', 'glideSec');
+
+        // Audio Toggle
+        const btnSfx = document.getElementById('btnSfxToggle');
+        btnSfx.addEventListener('click', () => {
+          state.sfxEnabled = !state.sfxEnabled;
+          if (state.sfxEnabled) sfx.init();
+          document.getElementById('iconSfxOn').classList.toggle('hidden', !state.sfxEnabled);
+          document.getElementById('iconSfxOff').classList.toggle('hidden', state.sfxEnabled);
+          document.getElementById('sfxLabel').textContent = `SFX: ${state.sfxEnabled ? 'ON' : 'OFF'}`;
+          btnSfx.classList.toggle('text-emeraldGlow', state.sfxEnabled);
+          btnSfx.classList.toggle('border-emeraldCore/35', state.sfxEnabled);
+          btnSfx.classList.toggle('text-slate-400', !state.sfxEnabled);
+          btnSfx.classList.toggle('border-slate-700', !state.sfxEnabled);
+        });
+
+        // Resolution Buttons
+        document.getElementById('btnRes1080').addEventListener('click', () => !state.isExporting && applyResolution(1080));
+        document.getElementById('btnRes720').addEventListener('click', () => !state.isExporting && applyResolution(720));
+
+        // Export & Cancel
+        document.getElementById('btnExportVideo').addEventListener('click', exportVideoWebM);
+        document.getElementById('btnCancelExport').addEventListener('click', () => { state.cancelExport = true; });
+
+        // Interactive 3D Camera Orbit Drag
+        const btnReset = document.getElementById('btnResetOrbit');
+        const startDrag = (x, y) => {
+          if (state.isExporting) return;
+          state.isDragging = true; state.dragX = x; state.dragY = y;
+        };
+        const moveDrag = (x, y) => {
+          if (!state.isDragging || state.isExporting) return;
+          const dx = x - state.dragX, dy = y - state.dragY;
+          state.dragX = x; state.dragY = y;
+          state.orbitYaw = clamp(state.orbitYaw - dx * 0.004, -1.2, 1.2);
+          state.orbitPitch = clamp(state.orbitPitch + dy * 0.004, -0.7, 0.9);
+          btnReset.classList.remove('hidden');
+          if (!state.playing) renderMasterFrame(state.globalTime);
+        };
+        const endDrag = () => { state.isDragging = false; };
+        masterCanvas.addEventListener('mousedown', (e) => startDrag(e.clientX, e.clientY));
+        window.addEventListener('mousemove', (e) => moveDrag(e.clientX, e.clientY));
+        window.addEventListener('mouseup', endDrag);
+        masterCanvas.addEventListener('touchstart', (e) => e.touches.length === 1 && startDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+        masterCanvas.addEventListener('touchmove', (e) => e.touches.length === 1 && moveDrag(e.touches[0].clientX, e.touches[0].clientY), { passive: true });
+        masterCanvas.addEventListener('touchend', endDrag);
+        btnReset.addEventListener('click', () => {
+          state.orbitYaw = 0; state.orbitPitch = 0;
+          btnReset.classList.add('hidden');
+          if (!state.playing) renderMasterFrame(state.globalTime);
+        });
+
+        // JSON Batch Modal Drawer
+        const drawer = document.getElementById('jsonDrawer');
+        const backdrop = document.getElementById('drawerBackdrop');
+        const textarea = document.getElementById('jsonTextarea');
+
+        const openDrawer = () => {
+          textarea.value = JSON.stringify(state.mcqs, null, 2);
+          validateJsonInput(textarea.value);
+          backdrop.classList.remove('hidden');
+          requestAnimationFrame(() => drawer.classList.remove('translate-x-full'));
+        };
+        const closeDrawer = () => {
+          drawer.classList.add('translate-x-full');
+          setTimeout(() => backdrop.classList.add('hidden'), 280);
+        };
+
+        document.getElementById('btnOpenJsonDrawer').addEventListener('click', openDrawer);
+        document.getElementById('btnCloseDrawer').addEventListener('click', closeDrawer);
+        backdrop.addEventListener('click', closeDrawer);
+        textarea.addEventListener('input', () => validateJsonInput(textarea.value));
+
+        document.getElementById('btnLoadDemo5').addEventListener('click', () => {
+          textarea.value = JSON.stringify(DEMO_5_MCQS, null, 2);
+          validateJsonInput(textarea.value);
+          showToast('5-MCQ Demo staged in editor. Click "Apply to Corridor".', 'info');
+        });
+
+        document.getElementById('btnLoadDemo20').addEventListener('click', () => {
+          textarea.value = JSON.stringify(FULL_20_MCQS, null, 2);
+          validateJsonInput(textarea.value);
+          showToast('Full 20-MCQ Corridor Demo loaded in editor! Click "Apply to Corridor".', 'success');
+        });
+
+        document.getElementById('btnCopyPrompt').addEventListener('click', () => {
+          const ok = copyToClipboard(AI_PROMPT_TEXT);
+          showToast(ok ? 'AI Prompt copied! Paste into Gemini/ChatGPT with your daily news.' : 'Copy failed.', ok ? 'success' : 'error');
+        });
+
+        document.getElementById('btnApplyJson').addEventListener('click', () => {
+          const res = validateJsonInput(textarea.value);
+          if (!res.ok) {
+            showToast(`Invalid JSON: ${res.error}`, 'error');
+            return;
+          }
+          state.mcqs = normalizeMcqs(res.data);
+          state.globalTime = 0;
+          state.lastCueKey = '';
+          state.playing = true;
+          state.lastPerf = null;
+          syncStationSculptures();
+          rebuildStationQuickJump();
+          rebuildTimelineTrack();
+          syncPlayPauseUI();
+          renderMasterFrame(0);
+          syncTransportUI();
+          closeDrawer();
+          showToast(`Corridor updated with ${state.mcqs.length} live MCQ station${state.mcqs.length > 1 ? 's' : ''}!`, 'success');
+        });
+
+        // Keyboard shortcuts
+        window.addEventListener('keydown', (e) => {
+          const tag = document.activeElement.tagName;
+          if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT') return;
+          if (e.code === 'Space') { e.preventDefault(); document.getElementById('btnPlayPause').click(); }
+          else if (e.code === 'ArrowRight') { e.preventDefault(); document.getElementById('btnNextStation').click(); }
+          else if (e.code === 'ArrowLeft') { e.preventDefault(); document.getElementById('btnPrevStation').click(); }
+        });
+      }
+
+      function animateLoop(now) {
+        requestAnimationFrame(animateLoop);
+        if (state.isExporting) return;
+
+        if (state.playing) {
+          if (state.lastPerf !== null) {
+            const dt = Math.min(0.1, (now - state.lastPerf) / 1000);
+            const total = getTotalDuration();
+            state.globalTime += dt;
+            if (state.globalTime >= total) {
+              state.globalTime = state.globalTime % total;
+              state.lastCueKey = '';
+            }
+          }
+          state.lastPerf = now;
+          renderMasterFrame(state.globalTime);
+          syncTransportUI();
+        } else {
+          state.lastPerf = null;
+        }
+      }
+
+      /* =====================================================================
+       * 12. BOOTSTRAP ON WINDOW LOAD
+       * ===================================================================== */
+      window.onload = function () {
+        try {
+          masterCanvas = document.getElementById('masterCanvas');
+          masterCanvas.width = 1920;
+          masterCanvas.height = 1080;
+          masterCtx = masterCanvas.getContext('2d');
+
+          buildCorridorScene();
+          bindEvents();
+          rebuildStationQuickJump();
+          rebuildTimelineTrack();
+          applyResolution(1080);
+
+          if (document.fonts && document.fonts.ready) {
+            document.fonts.ready.then(() => {
+              renderMasterFrame(state.globalTime);
+              syncTransportUI();
+            });
+          }
+
+          renderMasterFrame(0);
+          syncTransportUI();
+          requestAnimationFrame(animateLoop);
+        } catch (err) {
+          console.error('Corridor Studio init error:', err);
+          showToast(`Initialization error: ${err.message}`, 'error');
+        }
+      };
+    })();
+  </script>
+</body>
+</html>

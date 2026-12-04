@@ -1,0 +1,142 @@
+from collections import Counter
+
+from src.video_pipeline.kinetic_prism_daily import (
+    display_category,
+    audio_mix_filter,
+    major_music_events,
+    music_gain_expression,
+    stage_items,
+)
+from src.video_pipeline.kinetic_prism_pilot import TEMPLATE, kinetic_engine
+
+
+def test_broad_chapter_never_forces_every_story_to_international():
+    chapter = "Chapter 1: National and International Affairs"
+    samples = {
+        "Shah Defends Delimitation Bill": "National Affairs",
+        "2026 El Nino Event Strongest on Record: IMD": "Science and Technology",
+        "ICMR-NITAR Develops DNA-based PCR Test": "Science and Technology",
+        "B. L. Verma Resigns from Union Council of Ministers": "Appointments and Resignations",
+        "India Chairs Kimberley Process Plenary 2026": "Summits and Conferences",
+        "India Re-Elected to ITU Council for 2027-2030": "International Affairs",
+        "Raksha Mantri Addresses DRDO Directors Conference": "Defence Affairs",
+        "PSBs Earn About Rs 8 Lakh Crore Net Profit": "Banking and Finance",
+        "SAMAVESH Integrates Scheme Portals on Common Gateway": "Apps and Portals",
+        "MoSPI Releases First Overall Index of Services Production": "Reports and Indices",
+        "World AIDS Day 2026 Observed with Theme": "Important Days",
+    }
+    actual = {headline: display_category({"category": chapter, "headline": headline})
+              for headline in samples}
+    assert actual == samples
+    assert Counter(actual.values())["International Affairs"] == 1
+
+
+def test_source_specific_category_wins_for_odisha_supplement():
+    item = {"category": "SPECIAL SUPPLEMENT: Odisha State Affairs",
+            "headline": "Sanjeeb Panda Appointed Odisha DGP In-Charge"}
+    assert display_category(item) == "Odisha Supplement"
+
+
+def test_staging_preserves_mcq_and_explanation_for_twenty_items():
+    items = [{"question_id": f"q-{i}", "answer_en": f"answer {i}",
+              "category": "Chapter 1: National and International Affairs",
+              "headline": f"headline {i}", "question_en": f"question {i}",
+              "options": {letter: f"{letter}{i}" for letter in "ABCD"},
+              "correct_option": "ABCD"[i % 4]}
+             for i in range(20)]
+    bullets = {item["question_id"]: {"bullets": [{"text": f"verified fact {i}", "group": "news"}]}
+               for i, item in enumerate(items)}
+    staged = stage_items(items, bullets)
+    assert len(staged) == 20
+    assert staged[7]["question"] == "question 7"
+    assert staged[7]["options"] == ["A7", "B7", "C7", "D7"]
+    assert staged[7]["explanationPoints"] == ["verified fact 7"]
+    assert staged[7]["visualTheme"] == "civic_axis"
+
+
+def test_renderer_uses_deterministic_category_motion_profiles():
+    source = kinetic_engine(TEMPLATE)
+    assert "function motionTransform(cat,p,index=0)" in source
+    assert "function drawFrame(c,x,y,w,h,cat,time)" in source
+    assert "sculptures.odisha" in source and "sculptures.appointments" in source
+    assert "resolveCategory" in source
+
+
+def test_all_18_canonical_categories_route_to_exact_kimi_template_categories():
+    import json
+    import subprocess
+    from src.video_pipeline.categories import CATEGORIES
+
+    source = kinetic_engine(TEMPLATE)
+    # Extract CATEGORIES, CANONICAL_CATEGORY_OVERRIDES, and resolveCategory from the template
+    start = source.index("const CATEGORIES = [")
+    end = source.index("const DEFAULT_MCQS = [")
+    snippet = source[start:end]
+    script = (
+        snippet
+        + "\nconst cats = "
+        + json.dumps(list(CATEGORIES))
+        + ";\nconst out = {};\nfor (const name of cats) { const r = resolveCategory(name); out[name] = {id: r.id, name: r.name, pill: r.pill}; }\n"
+        + "console.log(JSON.stringify(out));\n"
+    )
+    res = subprocess.run(["node", "-e", script], capture_output=True, text=True, check=True)
+    mapping = json.loads(res.stdout)
+    expected_ids = {
+        "National Affairs": "national",
+        "Economy": "economy",
+        "Banking and Finance": "economy",
+        "International Affairs": "international",
+        "Science and Technology": "science",
+        "Sports Affairs": "sports",
+        "Defence Affairs": "defence",
+        "Awards and Honours": "awards",
+        "Reports and Indices": "reports",
+        "Obituaries": "obituaries",
+        "Summits and Conferences": "summits",
+        "Books and Authors": "books",
+        "Important Days": "days",
+        "Government Schemes": "schemes",
+        "Apps and Portals": "schemes",
+        "Appointments and Resignations": "appointments",
+        "Persons and Places in News": "persons",
+        "Odisha Supplement": "odisha",
+    }
+    assert set(mapping) == set(CATEGORIES)
+    for cat, exp_id in expected_ids.items():
+        assert mapping[cat]["id"] == exp_id, f"{cat} routed to {mapping[cat]} instead of {exp_id}"
+    assert mapping["Banking and Finance"]["pill"] == "BANKING & FINANCE"
+    assert mapping["Economy"]["pill"] == "ECONOMY"
+    assert mapping["Apps and Portals"]["pill"] == "APPS & PORTALS"
+    assert mapping["Government Schemes"]["pill"] == "GOVERNMENT SCHEMES"
+
+
+def test_music_gain_ramps_to_logo_and_pulses_at_saved_scene_frames():
+    timeline = {"fps": 30, "frames": 830, "scenes": [
+        {"kind": "intro", "start": 0, "length": 300},
+        {"kind": "question", "item": "q1", "start": 300, "length": 90},
+        {"kind": "wait", "item": "q1", "start": 390, "length": 150},
+        {"kind": "reveal", "item": "q1", "start": 540, "length": 70},
+        {"kind": "explanation", "item": "q1", "start": 610, "length": 80},
+        {"kind": "explanation", "item": "q1", "start": 690, "length": 80},
+        {"kind": "glide", "item": "q1", "start": 770, "length": 60},
+    ]}
+    expression, metadata = music_gain_expression(timeline)
+    assert metadata["intro_start_gain"] == 0.48
+    assert metadata["logo_crescendo_peak"] == 0.68
+    assert metadata["background_gain"] == 0.4
+    assert metadata["intro_cut_seconds"] == 10
+    assert metadata["intro_logo_crescendo_start_seconds"] == 7
+    assert [row["frame"] for row in metadata["transition_events"]] == [300, 390, 540, 610, 770]
+    assert "min(0.78," in expression
+    assert "0.6800" in expression and "0.4000" in expression
+
+
+def test_audio_mix_preserves_48khz_stereo_music():
+    timeline = {"fps": 30, "frames": 900, "scenes": [
+        {"kind": "intro", "start": 0, "length": 300},
+        {"kind": "question", "item": "q1", "start": 300, "length": 90},
+    ]}
+    graph, metadata = audio_mix_filter(timeline)
+    assert "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[voice]" in graph
+    assert "[voice][ducked]amix" in graph
+    assert metadata["output_audio"] == "48 kHz stereo AAC"
