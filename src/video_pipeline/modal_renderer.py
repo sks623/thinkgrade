@@ -63,81 +63,91 @@ def assert_hardware_webgl(renderer_name: str) -> None:
 def _browser_launch_profiles(display: str) -> list[dict]:
     """Ordered hardware GPU Chromium profiles for Linux datacenter L4 nodes."""
     common = [
-        "--no-sandbox", "--disable-dev-shm-usage", "--ignore-gpu-blocklist",
-        "--enable-gpu", "--hide-scrollbars", "--window-size=1920,1080",
+        "--no-sandbox", "--disable-gpu-sandbox", "--disable-dev-shm-usage",
+        "--ignore-gpu-blocklist", "--enable-gpu", "--disable-accelerated-2d-canvas",
+        "--hide-scrollbars", "--window-size=1920,1080",
     ]
     return [
-        {
-            "name": "headless-vulkan-2dcpu",
-            "headless": True,
-            "channel": "chromium",
-            "args": ["--headless=new", *common, "--disable-accelerated-2d-canvas",
-                     "--use-gl=angle", "--use-angle=vulkan",
-                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
-        },
-        {
-            "name": "xvfb-vulkan-2dcpu",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--disable-accelerated-2d-canvas",
-                     "--use-gl=angle", "--use-angle=vulkan",
-                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
-        },
         {
             "name": "headless-egl-2dcpu",
             "headless": True,
             "channel": "chromium",
-            "args": ["--headless=new", *common, "--disable-accelerated-2d-canvas",
-                     "--use-gl=angle", "--use-angle=gl-egl"],
+            "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=gl-egl"],
         },
         {
-            "name": "xvfb-gl-2dcpu",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--disable-accelerated-2d-canvas",
-                     "--use-gl=angle", "--use-angle=gl"],
-        },
-        {
-            "name": "headless-vulkan",
+            "name": "headless-vulkan-2dcpu",
             "headless": True,
             "channel": "chromium",
             "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=vulkan",
                      "--enable-features=Vulkan", "--disable-vulkan-surface"],
         },
+        {
+            "name": "xvfb-gl-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=gl"],
+        },
+        {
+            "name": "xvfb-vulkan-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
     ]
 
 
-def _probe_browser_webgl_and_blit(context) -> tuple[str, float, list[str]]:
-    """Verify hardware WebGL2 (1920x1080 alpha+AA) AND 2D {alpha:false}+reset()+drawImage()."""
+def _probe_browser_webgl_and_blit(context, three_js: str) -> tuple[str, float, list[str]]:
+    """Verify hardware Three.js PBR shaders AND 2D {alpha:false}+reset()+drawImage()."""
     from base64 import b64decode
     from PIL import Image, ImageStat
 
     probe = context.new_page()
     errors: list[str] = []
-    probe.on("pageerror", lambda err: errors.append(str(err)))
+    probe.on("pageerror", lambda err: errors.append(f"page:{err}"))
+    probe.on("console", lambda msg: errors.append(f"con:{msg.text}") if (
+        msg.type == "error" or (msg.type == "warning" and any(
+            k in msg.text for k in ("CONTEXT_LOST", "shader error", "INVALID_OPERATION", "WebGL")
+        ))
+    ) else None)
     try:
         probe.set_content("<canvas id='g' width='1920' height='1080'></canvas><canvas id='m' width='1920' height='1080'></canvas>")
+        probe.add_script_tag(content=three_js)
         result = probe.evaluate("""() => {
           const g = document.getElementById('g');
           const m = document.getElementById('m');
-          const gl = g.getContext('webgl2', {alpha: true, antialias: true, preserveDrawingBuffer: true})
-                  || g.getContext('webgl', {alpha: true, antialias: true, preserveDrawingBuffer: true});
-          if (!gl) return {renderer: '', b64: ''};
+          const rendererObj = new THREE.WebGLRenderer({
+            canvas: g, alpha: true, antialias: true, preserveDrawingBuffer: true, powerPreference: 'high-performance'
+          });
+          rendererObj.setSize(1920, 1080, false);
+          rendererObj.setPixelRatio(1);
+          rendererObj.toneMapping = THREE.ACESFilmicToneMapping;
+          const gl = rendererObj.getContext();
           const ext = gl.getExtension('WEBGL_debug_renderer_info');
           const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
-          gl.viewport(0, 0, 1920, 1080);
-          gl.enable(gl.SCISSOR_TEST);
-          gl.scissor(0, 0, 960, 1080);
-          gl.clearColor(0.95, 0.35, 0.1, 1.0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.scissor(960, 0, 960, 1080);
-          gl.clearColor(0.1, 0.75, 0.95, 1.0);
-          gl.clear(gl.COLOR_BUFFER_BIT);
+          const scene = new THREE.Scene();
+          const camera = new THREE.PerspectiveCamera(35, 16 / 9, 0.1, 100);
+          camera.position.set(0, 0, 5);
+          scene.add(new THREE.AmbientLight(0xffffff, 0.9));
+          const dir = new THREE.DirectionalLight(0xfff7e6, 1.5);
+          dir.position.set(3, 4, 5);
+          scene.add(dir);
+          const mesh = new THREE.Mesh(
+            new THREE.BoxGeometry(2.2, 2.2, 2.2),
+            new THREE.MeshStandardMaterial({color: 0xF3BE37, metalness: 0.7, roughness: 0.25})
+          );
+          mesh.rotation.set(0.4, 0.6, 0);
+          scene.add(mesh);
+          rendererObj.render(scene, camera);
+          const lost = gl.isContextLost();
           const ctx = m.getContext('2d', {alpha: false});
           if (typeof ctx.reset === 'function') ctx.reset();
           ctx.fillStyle = '#07090f';
           ctx.fillRect(0, 0, 1920, 1080);
           ctx.drawImage(g, 0, 0, 1920, 1080);
-          return {renderer, b64: m.toDataURL('image/jpeg', 0.94).split(',')[1] || ''};
+          rendererObj.dispose();
+          return {renderer, lost, b64: m.toDataURL('image/jpeg', 0.94).split(',')[1] || ''};
         }""")
+        if result.get("lost"):
+            errors.append("gl.isContextLost() == true")
         renderer = str(result.get("renderer") or "")
         b64 = str(result.get("b64") or "")
         stddev = 0.0
@@ -243,10 +253,12 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                     cand_context = cand_browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
                     cand_context.route("https://**/*", lambda route: route.abort())
                     cand_context.route("http://**/*", lambda route: route.abort())
-                    cand_renderer, blit_stddev, probe_errs = _probe_browser_webgl_and_blit(cand_context)
+                    cand_renderer, blit_stddev, probe_errs = _probe_browser_webgl_and_blit(cand_context, bundle["three_js"])
                     assert_hardware_webgl(cand_renderer)
+                    if probe_errs:
+                        raise RuntimeError(f"Three.js PBR shader/context failed (renderer={cand_renderer!r}, errors={probe_errs[:4]})")
                     if blit_stddev < 10:
-                        raise RuntimeError(f"WebGL 2D blit produced blank canvas (stddev={blit_stddev:.2f}, errors={probe_errs})")
+                        raise RuntimeError(f"WebGL 2D blit produced blank canvas (stddev={blit_stddev:.2f}, errors={probe_errs[:4]})")
                     browser = cand_browser
                     context = cand_context
                     gl_renderer = cand_renderer
@@ -385,7 +397,8 @@ if modal is not None:
     GPU_IMAGE = (
         modal.Image.debian_slim(python_version="3.11")
         .apt_install(
-            "xvfb", "ffmpeg", "libvulkan1", "libgl1", "mesa-vulkan-drivers", "vulkan-tools",
+            "xvfb", "ffmpeg", "libvulkan1", "libgl1", "libegl1", "libgles2",
+            "mesa-vulkan-drivers", "vulkan-tools",
             "fonts-noto-core", "fonts-noto-extra",
             "libnss3", "libnspr4", "libatk1.0-0", "libatk-bridge2.0-0",
             "libcups2", "libdrm2", "libdbus-1-3", "libxkbcommon0",
