@@ -12,6 +12,7 @@ on:
 
 permissions:
   contents: read
+  packages: read
 
 concurrency:
   group: swayamprep-cloud-digest
@@ -21,17 +22,14 @@ jobs:
   produce:
     if: github.event_name == 'workflow_dispatch' || vars.VIDEO_CLOUD_DIGEST_ENABLED == 'true'
     runs-on: ubuntu-24.04
+    container:
+      image: ghcr.io/sks623/thinkgrade-runner:latest
+      credentials:
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
     timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: '3.11.14'
-      - name: Install cloud digest dependencies
-        run: |
-          python -m pip install -r src/video_pipeline/requirements-cloud-digest.txt
-          command -v google-chrome
-          google-chrome --version
       - name: Fetch the exact Gmail issue, prepare the verified digest, and post its PDF
         env:
           EDITION: ${{ inputs.edition }}

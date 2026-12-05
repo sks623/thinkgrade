@@ -1,7 +1,7 @@
 """Private V3 episode builder. Digest and MCQ sourcing stay in the existing pipeline."""
 
 from array import array
-from collections import Counter
+from collections import Counter, deque
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from decimal import Decimal
 from hashlib import sha256
@@ -153,11 +153,12 @@ def split_speech_batch(pcm, count):
     return segments
 
 
-def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_seconds=0):
+def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_seconds=0,
+              tts_parallel=5, tts_rpm=10, tts_wave_gap_seconds=8.0):
     aligner, report = V3Synchronizer(), {}
     elapsed, synthesized, reused, requests = 0., 0, 0, 0
-    last_tts_request = None
     batches, pending = {}, 0
+    beat_paths: dict[str, Path] = {}
     for beat in beats:
         key = beat["beat_id"]
         identity = [google.voice, beat["style"], beat["speech_text"]]
@@ -166,6 +167,7 @@ def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_second
         old = directory if old_audio is None else old_audio
         legacy = sha256(json.dumps(identity, ensure_ascii=False).encode()).hexdigest()[:24]
         path = directory / f"speech-v3-{fingerprint([TTS_MODEL, *identity])}.wav"
+        beat_paths[key] = path
         if store.restore(path, media=True):
             reused += 1
         else:
@@ -186,6 +188,8 @@ def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_second
                 batches.setdefault((beat["role"], beat["language"], beat["style"]), []).append((beat, path))
                 pending += 1
 
+    remote_batches = []
+    ready_pieces: list[tuple[dict, Path, bytes]] = []
     for (role, language, style), rows in batches.items():
         for offset in range(0, len(rows), 4):
             batch = rows[offset:offset + 4]
@@ -195,76 +199,130 @@ def audio_for(directory, store, google, beats, *, old_audio=None, tts_gap_second
             if store.restore(batch_path, media=True):
                 combined = read_wav(batch_path.read_bytes())
                 log("tts_batch_cache_hit", role=role, count=len(batch))
+                for (beat, path), pcm in zip(batch, split_speech_batch(combined, len(batch))):
+                    temp = path.with_suffix(".tmp")
+                    write_wav(temp, pcm)
+                    temp.replace(path)
+                    store.save(path, media=True)
+                    ready_pieces.append((beat, path, pcm))
+                synthesized += len(batch)
             else:
-                if tts_gap_seconds > 0:
-                    if last_tts_request is not None:
-                        pause = tts_gap_seconds - (time.monotonic() - last_tts_request)
-                    else:
-                        from datetime import datetime, timezone
+                remote_batches.append((role, style, batch, batch_path))
 
-                        usage_path = directory / "api_usage.json"
-                        usage = load(usage_path).get("calls", []) if usage_path.is_file() else []
-                        previous = next((row.get("at") for row in reversed(usage) if row.get("stage") == "tts"), None)
-                        age = (datetime.now(timezone.utc).timestamp() - datetime.fromisoformat(previous).timestamp()
-                               if previous else tts_gap_seconds)
-                        pause = tts_gap_seconds - age
-                    if pause > 0:
-                        log("tts_rate_limit_pause", seconds=round(pause, 1), beat=batch[0][0]["beat_id"])
-                        time.sleep(pause)
-                last_tts_request = time.monotonic()
-                data = google.speech([beat["speech_text"] for beat, _ in batch], role, delivery=style)
-                combined = read_wav(data)
-                write_wav(batch_path, combined)
-                store.save(batch_path, media=True)
-                requests += 1
-            pieces = split_speech_batch(combined, len(batch))
-            for (beat, path), pcm in zip(batch, pieces):
-                temp = path.with_suffix(".tmp")
-                write_wav(temp, pcm)
-                temp.replace(path)
-                store.save(path, media=True)
-            synthesized += len(batch)
+    # Align already-cached local beats & newly generated TTS waves on a single background worker
+    # while TTS API calls / cooldowns wait, keeping all Drive Store I/O on the main thread.
+    alignment_futures = {}
+    cached_timings: dict[str, tuple[Path, dict | None, int | None]] = {}
 
-    if pending != sum(len(rows) for rows in batches.values()):
-        raise Blocked("Internal TTS batch accounting mismatch")
+    def _run_align(pcm_bytes: bytes, beat_row: dict, dur: float):
+        start = time.monotonic()
+        try:
+            res = aligner.measure(pcm_bytes, beat_row, dur)
+        except (RuntimeError, ImportError, OSError, ValueError, Blocked) as exc:
+            res = {"spans": [], "coverage": 0, "heard_coverage": 0, "error": type(exc).__name__}
+        return res, time.monotonic() - start
 
-    for beat in beats:
-        key = beat["beat_id"]
-        identity = [google.voice, beat["style"], beat["speech_text"]]
-        if beat.get("silent_wait"):
-            identity.append("silent-timer-v1")
-        path = directory / f"speech-v3-{fingerprint([TTS_MODEL, *identity])}.wav"
-        pcm = read_wav(path.read_bytes())
-        seconds = len(pcm) / (2 * RATE)
-        if beat.get("silent_wait"):
-            origin = 0
-            measured = {"spans": [], "coverage": 1, "heard_coverage": 1, "method": "silent-timer"}
+    def _queue_alignment(executor, beat_row: dict, path: Path, pcm_bytes: bytes) -> None:
+        key = beat_row["beat_id"]
+        if beat_row.get("silent_wait"):
+            cached_timings[key] = (path, {"spans": [], "coverage": 1, "heard_coverage": 1, "method": "silent-timer"}, 0)
+            return
+        origin = speech_origin(array("h", pcm_bytes))
+        timing = directory / f"timing-v3-{fingerprint([sha(path), beat_row['language'], beat_row['speech_text'], 3])}.json"
+        if store.restore(timing):
+            cached_timings[key] = (timing, load(timing), origin)
         else:
-            origin = speech_origin(array("h", pcm))
-            timing = directory / f"timing-v3-{fingerprint([sha(path), beat['language'], beat['speech_text'], 3])}.json"
-            start = time.monotonic()
-            if store.restore(timing):
-                measured = load(timing)
+            cached_timings[key] = (timing, None, origin)
+            alignment_futures[key] = executor.submit(_run_align, pcm_bytes, beat_row, len(pcm_bytes) / (2 * RATE))
+
+    with ThreadPoolExecutor(max_workers=1) as align_pool:
+        for beat in beats:
+            key = beat["beat_id"]
+            if beat.get("silent_wait"):
+                _queue_alignment(align_pool, beat, beat_paths[key], b"")
+            elif any(b["beat_id"] == key for _, _, batch, _ in remote_batches for b, _ in batch):
+                continue
+            elif any(b["beat_id"] == key for b, _, _ in ready_pieces):
+                pcm = next(p for b, _, p in ready_pieces if b["beat_id"] == key)
+                _queue_alignment(align_pool, beat, beat_paths[key], pcm)
             else:
-                try:
-                    measured = aligner.measure(pcm, beat, seconds)
-                except (RuntimeError, ImportError, OSError, ValueError, Blocked) as exc:
-                    measured = {"spans": [], "coverage": 0, "heard_coverage": 0, "error": type(exc).__name__}
+                pcm = read_wav(beat_paths[key].read_bytes())
+                _queue_alignment(align_pool, beat, beat_paths[key], pcm)
+
+        if remote_batches:
+            wave_size = max(1, int(tts_parallel if tts_gap_seconds <= 0 else (1 if tts_parallel <= 1 else tts_parallel)))
+            if tts_gap_seconds > 0 and tts_wave_gap_seconds <= 0:
+                wave_size = 1
+            rpm_window: deque[float] = deque()
+            with ThreadPoolExecutor(max_workers=wave_size) as tts_pool:
+                for start_idx in range(0, len(remote_batches), wave_size):
+                    wave = remote_batches[start_idx:start_idx + wave_size]
+                    now = time.monotonic()
+                    if tts_rpm > 0:
+                        while rpm_window and now - rpm_window[0] >= 61.0:
+                            rpm_window.popleft()
+                        if len(rpm_window) + len(wave) > tts_rpm:
+                            idx = len(rpm_window) + len(wave) - tts_rpm - 1
+                            wait = max(0.0, (rpm_window[idx] + 61.0) - now)
+                            if wait > 0:
+                                log("tts_rate_limit_pause", seconds=round(wait, 1), beat=wave[0][2][0][0]["beat_id"])
+                                time.sleep(wait)
+                    wave_start = time.monotonic()
+                    for _ in wave:
+                        rpm_window.append(wave_start)
+                    futures = [
+                        (item, tts_pool.submit(
+                            google.speech, [b["speech_text"] for b, _ in item[2]], item[0], delivery=item[1]))
+                        for item in wave
+                    ]
+                    for (role, _style, batch, batch_path), fut in futures:
+                        data = fut.result()
+                        combined = read_wav(data)
+                        write_wav(batch_path, combined)
+                        store.save(batch_path, media=True)
+                        requests += 1
+                        pieces = split_speech_batch(combined, len(batch))
+                        for (beat, path), pcm in zip(batch, pieces):
+                            temp = path.with_suffix(".tmp")
+                            write_wav(temp, pcm)
+                            temp.replace(path)
+                            store.save(path, media=True)
+                            _queue_alignment(align_pool, beat, path, pcm)
+                        synthesized += len(batch)
+                    if start_idx + wave_size < len(remote_batches):
+                        gap = tts_wave_gap_seconds if wave_size > 1 else tts_gap_seconds
+                        if gap > 0:
+                            log("tts_wave_cooldown", seconds=round(gap, 1), next_beat=remote_batches[start_idx + wave_size][2][0][0]["beat_id"])
+                            time.sleep(gap)
+
+        if pending != sum(len(rows) for rows in batches.values()):
+            raise Blocked("Internal TTS batch accounting mismatch")
+
+        total_beats = len(beats)
+        for index, beat in enumerate(beats, 1):
+            key = beat["beat_id"]
+            path = beat_paths[key]
+            seconds = len(read_wav(path.read_bytes())) / (2 * RATE)
+            timing_path, measured, origin = cached_timings[key]
+            if measured is None:
+                measured, dur = alignment_futures[key].result()
+                elapsed += dur
                 if not measured.get("error"):
-                    store.save_json(timing, measured)
-            elapsed += time.monotonic() - start
-        role = beat["role"]
-        clean = (beat.get("silent_wait") or
-                 (origin is not None and min(measured["coverage"], measured["heard_coverage"]) >= .90))
-        if role in ("question", "reveal"):
-            clean = clean and measured.get("method") == "recognition+whisperx" and measured.get("critical_matched")
-        if role == "reveal":
-            clean = bool(clean and any(w["first"] == w["last"] == 1 for w in measured["spans"]))
-        report[key] = measured | {"role": role, "seconds": seconds, "audio": path.name,
-                                  "speech_origin": origin, "pass_for_release": bool(clean)}
-        store.save_json(directory / "alignment_status.json", report)
-        log("v3_audio", beat=key, role=role, seconds=round(seconds, 2), verified=bool(clean),
-            method=measured.get("method"), error=measured.get("error"))
+                    store.save_json(timing_path, measured)
+            role = beat["role"]
+            clean = (beat.get("silent_wait") or
+                     (origin is not None and min(measured["coverage"], measured["heard_coverage"]) >= .90))
+            if role in ("question", "reveal"):
+                clean = clean and measured.get("method") == "recognition+whisperx" and measured.get("critical_matched")
+            if role == "reveal":
+                clean = bool(clean and any(w["first"] == w["last"] == 1 for w in measured["spans"]))
+            report[key] = measured | {"role": role, "seconds": seconds, "audio": path.name,
+                                      "speech_origin": origin, "pass_for_release": bool(clean)}
+            dump(directory / "alignment_status.json", report)
+            if index % 25 == 0 or index == total_beats:
+                store.save_json(directory / "alignment_status.json", report)
+            log("v3_audio", beat=key, role=role, seconds=round(seconds, 2), verified=bool(clean),
+                method=measured.get("method"), error=measured.get("error"))
     return report, {"local_alignment_seconds": round(elapsed, 2), "tts_clips_new": synthesized,
                     "tts_clips_reused": reused, "tts_requests_new": requests}
 

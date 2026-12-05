@@ -14,7 +14,7 @@ import sys
 import time
 import wave
 
-from .content import Blocked, dump, load
+from .content import Blocked, dump, load, sha
 from .categories import VIDEO_ACCENTS, VIDEO_THEMES, chapter_category
 from .kinetic_prism_pilot import PAGE, FPS, TEMPLATE, intro_engine, kinetic_engine, title_intro_frame
 from .providers import log
@@ -287,6 +287,29 @@ def _validate_inputs(timeline: dict, items: list[dict], voice: Path, music: Path
             raise Blocked("The saved ambient music bed must be 30 seconds, stereo PCM16 at 44.1 or 48 kHz")
 
 
+def _thumbnail_payload(edition: str, chosen: list[dict], total_questions: int | None) -> dict:
+    count = total_questions if total_questions is not None else len(chosen)
+    return {
+        "date": edition,
+        "mode": "cascade",
+        "seriesPill": f"DAILY CURRENT AFFAIRS • {count} MCQ{'s' if count != 1 else ''}",
+        "exams": "OPSC ASO, OAS, OSSC, OSSSC & OTHER COMPETITIVE EXAMS",
+        "mcqs": chosen,
+    }
+
+
+def _prepare_mix_metadata(output_dir: Path, timeline: dict, voice: Path, music: Path) -> str:
+    audio_filter, mix_metadata = audio_mix_filter(timeline)
+    intro_rows = [row for row in timeline["scenes"] if row["kind"] == "intro"]
+    intro_length = max(row["start"] + row["length"] for row in intro_rows)
+    mix_metadata.update({"voice_ducking": "sidechaincompress; voice remains foreground",
+                         "music_starts_on_frame": 0, "cut_to_quiz_frame": intro_length,
+                         "video_frames": timeline["frames"], "video_fps": timeline["fps"],
+                         "reused_music_file": str(music), "reused_voice_file": str(voice)})
+    dump(output_dir / "music_mix.json", mix_metadata)
+    return audio_filter
+
+
 def render_thumbnail(output_dir: Path, edition: str, mcqs: list[dict], *,
                      browser=None, input_dir: Path | None = None,
                      total_questions: int | None = None) -> Path:
@@ -302,14 +325,7 @@ def render_thumbnail(output_dir: Path, edition: str, mcqs: list[dict], *,
         raise Blocked("Cannot generate a dynamic thumbnail without episode questions")
     output_dir.mkdir(parents=True, exist_ok=True)
     three_js = _local_three(input_dir or output_dir, output_dir)
-    count = total_questions if total_questions is not None else len(mcqs)
-    payload = {
-        "date": edition,
-        "mode": "cascade",
-        "seriesPill": f"DAILY CURRENT AFFAIRS • {count} MCQ{'s' if count != 1 else ''}",
-        "exams": "OPSC ASO, OAS, OSSC, OSSSC & OTHER COMPETITIVE EXAMS",
-        "mcqs": chosen,
-    }
+    payload = _thumbnail_payload(edition, chosen, total_questions)
 
     def _capture_with_browser(active_browser) -> Path:
         page_errors: list[str] = []
@@ -373,13 +389,7 @@ def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path
     chrome = _chrome_executable()
     args = _chromium_args()
 
-    audio_filter, mix_metadata = audio_mix_filter(timeline)
-    duration = frames / fps
-    mix_metadata.update({"voice_ducking": "sidechaincompress; voice remains foreground",
-                         "music_starts_on_frame": 0, "cut_to_quiz_frame": intro_length,
-                         "video_frames": frames, "video_fps": fps,
-                         "reused_music_file": str(music), "reused_voice_file": str(voice)})
-    dump(output_dir / "music_mix.json", mix_metadata)
+    audio_filter = _prepare_mix_metadata(output_dir, timeline, voice, music)
 
     result = output_dir / f"swayamprep_{len(timeline['items'])}mcq_kinetic_prism_{timeline['edition']}.mp4"
     temporary = result.with_name(f".{result.stem}-{__import__('os').getpid()}.mp4")
@@ -432,7 +442,7 @@ def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path
         check_frames = {
             "intro_logo": max(0, intro_length - 10),
             "question_01": question_rows[0]["start"] + 3 * fps,
-            "question_10": question_rows[9]["start"] + 3 * fps,
+            "question_10": question_rows[min(9, len(question_rows) - 1)]["start"] + 3 * fps,
             "question_20": question_rows[-1]["start"] + 3 * fps,
             "timer": wait_row["start"] + fps,
             "reveal": reveal_row["start"] + fps,
@@ -484,7 +494,8 @@ def render_video(output_dir: Path, timeline: dict, mcqs: list[dict], voice: Path
 
 
 def run(edition: str, *, input_dir: Path | None = None,
-        output_dir: Path | None = None, music_path: Path | None = None) -> Path:
+        output_dir: Path | None = None, music_path: Path | None = None,
+        backend: str | None = None) -> Path:
     base = ROOT / "outputs" / edition
     source = base / "editorial-preparation"
     input_dir = input_dir or base / "corridor-pilot"
@@ -528,7 +539,34 @@ def run(edition: str, *, input_dir: Path | None = None,
         encoding="utf-8",
     )
 
-    video, render_seconds = render_video(output_dir, render_timeline, mcqs, voice, music, input_dir)
+    selected_backend = (backend or os.getenv("VIDEO_RENDER_BACKEND") or "local").strip().lower()
+    if selected_backend == "modal":
+        from .modal_renderer import render_via_modal
+
+        chosen_thumb = select_thumbnail_questions(mcqs, count=3)
+        if not chosen_thumb:
+            raise Blocked("Cannot generate a dynamic thumbnail without episode questions")
+        audio_filter = _prepare_mix_metadata(output_dir, render_timeline, voice, music)
+        result_mp4 = output_dir / f"swayamprep_{len(render_timeline['items'])}mcq_kinetic_prism_{render_timeline['edition']}.mp4"
+        run_key = f"{edition}-{len(mcqs)}-{render_timeline['frames']}-{sha(voice)[:12]}"
+        bundle = {
+            "page": PAGE,
+            "three_js": _local_three(input_dir, output_dir),
+            "intro_js": intro_engine(),
+            "kinetic_js": kinetic_engine(TEMPLATE),
+            "thumbnail_html": THUMBNAIL_TEMPLATE.read_text(encoding="utf-8-sig"),
+            "thumbnail_payload": _thumbnail_payload(render_timeline["edition"], chosen_thumb, len(mcqs)),
+            "mcqs": mcqs,
+            "timeline": render_timeline,
+        }
+        video, render_seconds = render_via_modal(
+            output_dir=output_dir, run_key=run_key, bundle=bundle,
+            voice=voice, music=music, audio_filter=audio_filter, result_mp4=result_mp4,
+        )
+    elif selected_backend == "local":
+        video, render_seconds = render_video(output_dir, render_timeline, mcqs, voice, music, input_dir)
+    else:
+        raise Blocked(f"Unsupported render backend: {selected_backend}")
     source_status = load(input_dir / "render_status.json") if (input_dir / "render_status.json").is_file() else {}
     alignment = load(output_dir / "alignment_status.json") if (output_dir / "alignment_status.json").is_file() else {}
     passed = sum(1 for row in alignment.values() if isinstance(row, dict) and row.get("pass_for_release"))
@@ -577,6 +615,8 @@ def main():
                         help="Replace audio on an existing render without rerendering video frames")
     parser.add_argument("--thumbnail-only", action="store_true",
                         help="Render only thumbnail.jpg from an existing timeline without rerendering video")
+    parser.add_argument("--render-backend", choices=("local", "modal"), default=None,
+                        help="Render locally or dispatch shards to Modal L4 GPUs")
     args = parser.parse_args()
     if args.thumbnail_only:
         base = ROOT / "outputs" / args.date
@@ -609,7 +649,8 @@ def main():
             dump(status_path, status)
         print(video)
         return
-    video = run(args.date, input_dir=args.input_dir, output_dir=args.output_dir, music_path=args.music)
+    video = run(args.date, input_dir=args.input_dir, output_dir=args.output_dir,
+                music_path=args.music, backend=args.render_backend)
     print(video)
 
 

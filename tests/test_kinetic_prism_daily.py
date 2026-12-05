@@ -223,3 +223,86 @@ def test_validate_inputs_accepts_both_44100hz_and_48000hz_ambient_beds(tmp_path)
         wav.writeframes(b"\x00\x00\x00\x00" * (22050 * 30))
     with pytest.raises(Blocked, match="44.1 or 48 kHz"):
         _validate_inputs(timeline, timeline["items"], voice, bad_music)
+
+
+def test_modal_renderer_shards_and_hardware_webgl_guard():
+    import pytest
+    from src.video_pipeline.modal_renderer import assert_hardware_webgl, compute_shards, title_intro_time
+
+    shards = compute_shards(66429, 8)
+    assert len(shards) == 8
+    assert shards[0][0] == 0
+    assert shards[-1][1] == 66429
+    assert all(shards[i][1] == shards[i + 1][0] for i in range(len(shards) - 1))
+    assert sum(e - s for s, e in shards) == 66429
+
+    small = compute_shards(5000, 8)
+    assert len(small) == 3
+
+    assert_hardware_webgl("ANGLE (NVIDIA, Vulkan 1.3.277 Device (NVIDIA L4))")
+    with pytest.raises(RuntimeError, match="software renderer"):
+        assert_hardware_webgl("Google SwiftShader")
+
+    assert title_intro_time([{"start": 0, "length": 100, "intro_index": 0}], 0)[0] == "intro"
+
+
+def test_kinetic_prism_daily_modal_backend_delegates_to_modal_renderer(monkeypatch, tmp_path):
+    import json
+    import wave
+    from src.video_pipeline import kinetic_prism_daily, modal_renderer
+
+    monkeypatch.setattr(kinetic_prism_daily, "ROOT", tmp_path)
+    (tmp_path / "swayamprep_kimi_k3_1_pro_16cat_3d_mcq_studio.html").write_text(
+        '<script>function getSlice(time) {}\nwindow.addEventListener("load", ()=>{});/*masterCanvas renderFrame*/</script>',
+        encoding="utf-8",
+    )
+    (tmp_path / "SCREENSHOT.html").write_text("<html></html>", encoding="utf-8")
+    (tmp_path / "intro code.html").write_text(
+        '<script>function renderCompositeFrame(t){}\nwindow.onload = function () {};/*masterCanvas*/</script>',
+        encoding="utf-8",
+    )
+    (tmp_path / "outputs" / "2026-12-05" / "editorial-preparation").mkdir(parents=True)
+    (tmp_path / "outputs" / "2026-12-05" / "corridor-pilot").mkdir(parents=True)
+    inp = tmp_path / "outputs" / "2026-12-05" / "corridor-pilot"
+    src = tmp_path / "outputs" / "2026-12-05" / "editorial-preparation"
+    out = tmp_path / "outputs" / "2026-12-05" / "kinetic-prism-review"
+    (inp / "three-r128.min.js").write_text("// three", encoding="utf-8")
+    (inp / "captions.vtt").write_text("WEBVTT\n", encoding="utf-8")
+    (inp / "answer_key.md").write_text("# Answers\n", encoding="utf-8")
+    timeline = {
+        "edition": "2026-12-05",
+        "fps": 30,
+        "frames": 30,
+        "items": [{"question_id": "q1", "category": "National Affairs", "headline": "H", "question_en": "Q?",
+                   "options": {"A": "a", "B": "b", "C": "c", "D": "d"}, "correct_option": "A", "answer_en": "a"}],
+        "scenes": [{"kind": "intro", "start": 0, "length": 15}, {"kind": "question", "item": 0, "start": 15, "length": 15}],
+    }
+    (inp / "timeline.json").write_text(json.dumps(timeline), encoding="utf-8")
+    (src / "teaching_bullets.json").write_text(
+        json.dumps({"q1": {"bullets": [{"text": "Point 1", "group": "today"}]}}), encoding="utf-8"
+    )
+    with wave.open(str(inp / "voice.wav"), "wb") as wav:
+        wav.setparams((1, 2, 24000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\x00\x00" * 24000)
+    music = inp / "obsidian_ambient_bed_30s.wav"
+    with wave.open(str(music), "wb") as wav:
+        wav.setparams((2, 2, 48000, 0, "NONE", "not compressed"))
+        wav.writeframes(b"\x00\x00\x00\x00" * (48000 * 30))
+
+    monkeypatch.setattr(kinetic_prism_daily, "TEMPLATE", tmp_path / "swayamprep_kimi_k3_1_pro_16cat_3d_mcq_studio.html")
+    monkeypatch.setattr(kinetic_prism_daily, "THUMBNAIL_TEMPLATE", tmp_path / "SCREENSHOT.html")
+    monkeypatch.setattr(kinetic_prism_daily, "intro_engine", lambda: "// intro")
+    monkeypatch.setattr(kinetic_prism_daily, "kinetic_engine", lambda _path: "// kinetic")
+
+    called = {}
+
+    def fake_render_via_modal(**kwargs):
+        called.update(kwargs)
+        kwargs["result_mp4"].write_bytes(b"mp4")
+        return kwargs["result_mp4"], 12.5
+
+    monkeypatch.setattr(modal_renderer, "render_via_modal", fake_render_via_modal)
+    video = kinetic_prism_daily.run("2026-12-05", input_dir=inp, output_dir=out, music_path=music, backend="modal")
+    assert video == out / "swayamprep_1mcq_kinetic_prism_2026-12-05.mp4"
+    assert called["run_key"].startswith("2026-12-05-1-30-")
+    assert "[voice][ducked]amix" in called["audio_filter"]

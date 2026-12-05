@@ -1,0 +1,36 @@
+FROM python:3.11.14-slim-bookworm
+
+ENV PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    HF_HOME=/opt/hf-cache \
+    TORCH_HOME=/opt/torch-cache
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+        ffmpeg \
+        libsndfile1 \
+        libgomp1 \
+        ca-certificates \
+        git \
+    && rm -rf /var/lib/apt/lists/*
+
+WORKDIR /tmp/reqs
+COPY src/video_pipeline/requirements*.txt ./
+
+RUN python -m pip install --no-cache-dir --upgrade pip \
+ && python -m pip install --no-cache-dir --index-url https://download.pytorch.org/whl/cpu \
+        "torch~=2.8.0" "torchaudio~=2.8.0" "torchvision~=0.23.0" \
+ && python -m pip install --no-cache-dir \
+        --extra-index-url https://download.pytorch.org/whl/cpu \
+        -r requirements-preparation.txt \
+        -r requirements-media.txt \
+        -r requirements-v3.txt \
+        "Pillow==13.0.0" \
+        "modal>=1.0.0" \
+ && python -c "import whisperx, faster_whisper, sherpa_onnx, modal, huggingface_hub; \
+        faster_whisper.WhisperModel('base.en', device='cpu', compute_type='int8'); \
+        huggingface_hub.hf_hub_download('parismitaglobalsolutions/indicconformer-sherpa-onnx', 'or/model.int8.onnx', revision='46e904e'); \
+        huggingface_hub.hf_hub_download('parismitaglobalsolutions/indicconformer-sherpa-onnx', 'tokens.txt', revision='46e904e'); \
+        whisperx.load_align_model(language_code='en', device='cpu')" \
+ && rm -rf /tmp/reqs
+
+WORKDIR /github/workspace

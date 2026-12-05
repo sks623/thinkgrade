@@ -204,7 +204,7 @@ def _expire_temporary_audio(drive: Drive) -> None:
             drive.expire_media(checkpoint["id"], cutoff)
 
 
-def video(edition: str, limit: int = 20, *, upload: bool = True) -> Path | None:
+def video(edition: str, limit: int = 20, *, upload: bool = True, render_backend: str | None = None) -> Path | None:
     if os.getenv("VIDEO_FREE_GEMINI_CONFIRMED", "false").casefold() != "true":
         raise Blocked("Confirm the configured Gemini project/quota before starting cloud TTS")
     drive = Drive()
@@ -268,7 +268,7 @@ def video(edition: str, limit: int = 20, *, upload: bool = True) -> Path | None:
         _restore_video_artifacts(drive, render_folder, video_dir)
     else:
         video_path = kinetic_prism_daily.run(
-            edition, input_dir=audio_dir, output_dir=video_dir, music_path=music)
+            edition, input_dir=audio_dir, output_dir=video_dir, music_path=music, backend=render_backend)
         for name in VIDEO_META:
             item = video_dir / name
             if item.is_file():
@@ -305,12 +305,14 @@ def main() -> None:
     video_cli.add_argument("--date", default=datetime.now(IST).date().isoformat())
     video_cli.add_argument("--limit", type=int, choices=range(1, 21), default=20)
     video_cli.add_argument("--upload", action="store_true", help="Upload to YouTube as private")
+    video_cli.add_argument("--render-backend", choices=("local", "modal"), default=None,
+                           help="Override VIDEO_RENDER_BACKEND (local or modal)")
     args = parser.parse_args()
     date.fromisoformat(args.date)
     if args.action == "digest":
         digest(args.date)
     else:
-        video(args.date, args.limit, upload=args.upload)
+        video(args.date, args.limit, upload=args.upload, render_backend=args.render_backend)
 
 
 if __name__ == "__main__":

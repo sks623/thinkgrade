@@ -5,6 +5,7 @@ import io
 import json
 import os
 import re
+import threading
 import time
 from datetime import datetime, timezone
 from decimal import Decimal
@@ -214,6 +215,18 @@ class GoogleModels:
         self.session.headers["x-goog-api-key"] = required("VIDEO_GEMINI_API_KEY")
         self.voice = os.getenv("VIDEO_VOICE") or DEFAULT_VOICE
         self.usage = usage
+        self._lock = threading.Lock()
+        self._local = threading.local()
+
+    def _speech_session(self):
+        if threading.current_thread() is threading.main_thread():
+            return self.session
+        session = getattr(self._local, "session", None)
+        if session is None:
+            session = requests.Session()
+            session.headers.update(self.session.headers)
+            self._local.session = session
+        return session
 
     def check_voice(self):
         if self.voice.startswith("voice_"):
@@ -245,15 +258,29 @@ class GoogleModels:
                      "annotations": [{"type": "speech_metadata", "style": style}]}]}],
                 "response_format": {"type": "audio"}, "generation_config": {"speech_config": [
                     {"voice": self.voice}]}}
-        response = http(self.session, "flash_tts", "POST", f"{GEMINI}/interactions",
-                        timeout=180, json=body).json()
-        if self.usage:
-            self.usage.record("tts", response.get("usage"))
-        chunks = [part for step in response.get("steps", []) if step.get("type") == "model_output"
-                  for part in step.get("content", []) if part.get("type") == "audio"]
-        if len(chunks) != 1 or not chunks[0].get("data"):
-            raise Blocked("Google TTS did not supply a complete audio clip")
-        return base64.b64decode(chunks[0]["data"], validate=True)
+        last_error: Exception | None = None
+        for attempt in range(4):
+            try:
+                response = http(self._speech_session(), "flash_tts", "POST", f"{GEMINI}/interactions",
+                                timeout=180, json=body).json()
+                if self.usage:
+                    with self._lock:
+                        self.usage.record("tts", response.get("usage"))
+                chunks = [part for step in response.get("steps", []) if step.get("type") == "model_output"
+                          for part in step.get("content", []) if part.get("type") == "audio"]
+                if len(chunks) != 1 or not chunks[0].get("data"):
+                    raise Blocked("Google TTS did not supply a complete audio clip")
+                return base64.b64decode(chunks[0]["data"], validate=True)
+            except (Blocked, ValueError) as exc:
+                last_error = exc
+                if attempt == 3:
+                    raise
+                retry_match = re.search(r"retry after (\d+)s", str(exc), re.I)
+                wait = max(15 * (attempt + 1), int(retry_match.group(1)) + 2 if retry_match else 0)
+                wait = min(wait, 90)
+                log("tts_retry", role=role, attempt=attempt + 1, wait_seconds=wait, reason=str(exc)[:180])
+                time.sleep(wait)
+        raise last_error or Blocked("Google TTS failed")
 
 
 def credentials(setting: str, scopes: list[str]):

@@ -358,3 +358,95 @@ def test_script_grounded_english_alignment_recovers_option_letter_and_acronyms()
     assert res["method"] == "recognition+whisperx"
     assert res["critical_matched"] is True
     assert any(w["first"] == w["last"] == 1 for w in res["spans"])
+
+
+def test_google_speech_retries_rate_limits_and_incomplete_audio(monkeypatch):
+    import base64
+    from src.video_pipeline import providers
+
+    calls = []
+    sleeps = []
+
+    class FakeResp:
+        def __init__(self, payload):
+            self._payload = payload
+
+        def json(self):
+            return self._payload
+
+    def fake_http(_session, _op, _method, _url, **_kwargs):
+        calls.append(len(calls) + 1)
+        if len(calls) == 1:
+            raise providers.Blocked("flash_tts: HTTP 429; retry after 2s")
+        if len(calls) == 2:
+            return FakeResp({"steps": []})
+        return FakeResp({
+            "steps": [{"type": "model_output", "content": [
+                {"type": "audio", "data": base64.b64encode(b"RIFFdemo").decode("ascii")},
+            ]}],
+        })
+
+    monkeypatch.setenv("VIDEO_GEMINI_API_KEY", "AIzaTestKey")
+    monkeypatch.setattr(providers, "http", fake_http)
+    monkeypatch.setattr(providers.time, "sleep", lambda s: sleeps.append(s))
+
+    client = providers.GoogleModels()
+    assert client.speech(["Hello"], "question") == b"RIFFdemo"
+    assert len(calls) == 3
+    assert sleeps and sleeps[0] >= 2
+
+
+def test_audio_for_waves_five_parallel_with_cooldown_and_batches_alignment_saves(monkeypatch, tmp_path):
+    import src.video_pipeline.v3 as v3
+
+    saved_json = []
+
+    class LocalStore:
+        def restore(self, path, media=False):
+            return False
+
+        def save(self, path, media=False):
+            pass
+
+        def save_json(self, path, value):
+            saved_json.append(path.name)
+            path.write_text(json.dumps(value), encoding="utf-8")
+
+    class LocalAligner:
+        def measure(self, pcm, beat, seconds):
+            return {"spans": [], "coverage": 1, "heard_coverage": 1, "method": "odia-recognition"}
+
+    monkeypatch.setattr(v3, "V3Synchronizer", LocalAligner)
+
+    sleeps = []
+    monkeypatch.setattr(v3.time, "sleep", lambda s: sleeps.append(s))
+
+    class Google:
+        voice = "voice-test"
+
+        def __init__(self):
+            self.calls = 0
+
+        def speech(self, texts, role, *, delivery=None):
+            self.calls += 1
+            pcm = array("h")
+            for index in range(len(texts)):
+                pcm.extend([5000] * RATE)
+                if index + 1 < len(texts):
+                    pcm.extend([0] * RATE)
+            output = io.BytesIO()
+            with wave.open(output, "wb") as audio:
+                audio.setparams((1, 2, RATE, 0, "NONE", "not compressed"))
+                audio.writeframes(pcm.tobytes())
+            return output.getvalue()
+
+    # 7 distinct styles -> 7 batches -> 2 waves (5 + 2) -> one 8s wave cooldown
+    beats = [{"beat_id": f"v3-{n:03d}", "role": "intro", "language": "or", "style": f"style-{n}",
+              "speech_text": f"Odia line {n}", "visual_cue": {}} for n in range(7)]
+    google = Google()
+    _, performance = audio_for(tmp_path, LocalStore(), google, beats,
+                               tts_parallel=5, tts_rpm=10, tts_wave_gap_seconds=8.0)
+    assert google.calls == 7
+    assert performance["tts_requests_new"] == 7
+    assert 8.0 in sleeps
+    assert saved_json.count("alignment_status.json") == 1

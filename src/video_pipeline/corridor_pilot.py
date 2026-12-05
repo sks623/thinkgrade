@@ -10,6 +10,7 @@ import os
 from pathlib import Path
 import re
 import subprocess
+import threading
 from time import monotonic
 import wave
 
@@ -35,7 +36,10 @@ THREE = "https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
 AMBIENT = ROOT / "swayamprep_kinetic_prism_3d_mcq_studio_obsidian_ambient_edition.html"
 FPS = 30
 MOTION_RATE = 15
-TTS_GAP_SECONDS = 20
+TTS_GAP_SECONDS = float(os.getenv("VIDEO_TTS_GAP_SECONDS", "0"))
+TTS_PARALLEL = int(os.getenv("VIDEO_TTS_PARALLEL", "5"))
+TTS_RPM = int(os.getenv("VIDEO_TTS_RPM", "10"))
+TTS_WAVE_GAP_SECONDS = float(os.getenv("VIDEO_TTS_WAVE_GAP_SECONDS", "8"))
 
 
 def engine(path, *, corridor):
@@ -517,11 +521,19 @@ def run(edition, limit, cap, *, still_only=False, render_only=False, music_path=
     # Scope the reserve to the actual clip; cache hits incur no model call.
     if not render_only:
         original = google.speech
+        reserve_lock = threading.Lock()
         def speech(texts,role,*,delivery=None):
-            ledger.reserve("tts","0.025")
+            with reserve_lock:
+                ledger.reserve("tts","0.025")
             return original(texts,role,delivery=delivery)
         google.speech = speech
-    report, performance = audio_for(directory,store,google,beats,tts_gap_seconds=TTS_GAP_SECONDS)
+    report, performance = audio_for(
+        directory, store, google, beats,
+        tts_gap_seconds=TTS_GAP_SECONDS,
+        tts_parallel=TTS_PARALLEL,
+        tts_rpm=TTS_RPM,
+        tts_wave_gap_seconds=TTS_WAVE_GAP_SECONDS,
+    )
     timeline = build_timeline(directory,edition,items,beats,report,glide_frames=36)
     dump(directory/"alignment_summary.json",performance | {"unverified":[k for k,row in report.items() if not row["pass_for_release"]]})
     dump(directory/"timeline.json", timeline)
