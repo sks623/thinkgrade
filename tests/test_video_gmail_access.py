@@ -68,3 +68,49 @@ def test_cloud_grant_can_be_loaded_from_environment_without_a_token_file(monkeyp
 
 def test_pdf_size_limit_accommodates_large_weekend_editions():
     assert gmail.MAX_PDF_BYTES >= 100 * 1024 * 1024
+
+
+def test_download_issued_pdf_retries_403_with_browser_headers(monkeypatch):
+    calls = []
+
+    class FakeResponse:
+        is_redirect = False
+
+        def __init__(self, status_code, headers, body=b""):
+            self.status_code = status_code
+            self.headers = headers
+            self._body = body
+
+        def iter_content(self, _chunk_size):
+            if self._body:
+                yield self._body
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    class FakeSession:
+        def __init__(self):
+            self.headers = {}
+
+        def get(self, url, **_kwargs):
+            calls.append((url, dict(self.headers)))
+            if len(calls) == 1:
+                return FakeResponse(403, {"Server": "CloudFront", "X-Cache": "Error from cloudfront"})
+            return FakeResponse(200, {"Content-Type": "application/pdf"}, b"%PDF-1.7 ok")
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    monkeypatch.setattr(gmail.requests, "Session", FakeSession)
+    monkeypatch.setattr(gmail.time, "sleep", lambda _s: None)
+
+    url = f"https://{gmail.PUBLISHER}/cron/check/pdf/redirect?f={quote(ASSET, safe='')}"
+    assert gmail.download_issued_pdf(url) == b"%PDF-1.7 ok"
+    assert len(calls) == 2
+    assert "Mozilla/5.0" in calls[0][1]["User-Agent"]

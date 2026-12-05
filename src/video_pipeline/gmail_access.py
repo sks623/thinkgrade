@@ -7,6 +7,7 @@ import binascii
 import json
 import os
 import re
+import time
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from pathlib import Path
@@ -30,6 +31,15 @@ MAX_PDF_BYTES = 120 * 1024 * 1024
 PUBLISHER = "accounts.indianexpress.com"
 PDF_HOST = "pdf.indianexpress.com"
 VIEWER = "/medilogySDK/pdf-behind-sso/pdf.html"
+BROWSER_HEADERS = {
+    "User-Agent": (
+        "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+        "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+    ),
+    "Accept": "application/pdf,text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+    "Accept-Language": "en-IN,en;q=0.9",
+    "Referer": f"https://{PUBLISHER}{VIEWER}",
+}
 
 
 class GmailAccessError(RuntimeError):
@@ -176,27 +186,43 @@ def edition_download_link(part, edition):
 
 
 def download_issued_pdf(url):
+    last_error = "The publisher's PDF download redirected too many times."
     try:
         with requests.Session() as session:
-            for _ in range(4):
-                target = urlsplit(url)
-                if target.scheme != "https" or target.netloc not in {PUBLISHER, PDF_HOST}:
-                    raise GmailAccessError("The e-paper link redirected outside the publisher's download hosts.")
-                with session.get(url, stream=True, allow_redirects=False, timeout=(15, 35)) as response:
-                    if response.is_redirect:
-                        url = urljoin(url, response.headers["Location"])
-                        continue
-                    if response.status_code != 200:
-                        raise GmailAccessError(f"The publisher's PDF download returned HTTP {response.status_code}.")
-                    data = bytearray()
-                    for chunk in response.iter_content(128 * 1024):
-                        data.extend(chunk)
-                        if len(data) > MAX_PDF_BYTES:
-                            raise GmailAccessError("The publisher's PDF exceeded the configured download limit.")
-                    return bytes(data)
+            session.headers.update(BROWSER_HEADERS)
+            for attempt in range(3):
+                current = url
+                for _ in range(4):
+                    target = urlsplit(current)
+                    if target.scheme != "https" or target.netloc not in {PUBLISHER, PDF_HOST}:
+                        raise GmailAccessError("The e-paper link redirected outside the publisher's download hosts.")
+                    with session.get(current, stream=True, allow_redirects=False, timeout=(15, 35)) as response:
+                        if response.is_redirect:
+                            current = urljoin(current, response.headers["Location"])
+                            continue
+                        if response.status_code != 200:
+                            server = response.headers.get("Server", "unknown")
+                            cache = response.headers.get("X-Cache", "unknown")
+                            last_error = (
+                                f"The publisher's PDF download returned HTTP {response.status_code} "
+                                f"(Server={server}, X-Cache={cache})."
+                            )
+                            if response.status_code in {403, 429, 500, 502, 503, 504} and attempt < 2:
+                                time.sleep(2 * (attempt + 1))
+                                break
+                            raise GmailAccessError(last_error)
+                        data = bytearray()
+                        for chunk in response.iter_content(128 * 1024):
+                            data.extend(chunk)
+                            if len(data) > MAX_PDF_BYTES:
+                                raise GmailAccessError("The publisher's PDF exceeded the configured download limit.")
+                        return bytes(data)
+                else:
+                    last_error = "The publisher's PDF download redirected too many times."
+                    break
     except requests.RequestException as exc:
         raise GmailAccessError(f"The Gmail link was found, but the publisher download failed ({type(exc).__name__}).") from None
-    raise GmailAccessError("The publisher's PDF download redirected too many times.")
+    raise GmailAccessError(last_error)
 
 
 def validate_ie_pdf(data, edition, *, structure_only=False):
