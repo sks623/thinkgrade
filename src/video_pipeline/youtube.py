@@ -284,10 +284,11 @@ class YouTube:
 
         identifier = state["video_id"]
         progress = None
+        status = {}
         for attempt in range(24):
             video = self.status(identifier)
             status = video["status"]
-            if status["privacyStatus"] != "private" or status.get("publishAt"):
+            if status["privacyStatus"] == "public" or status.get("publishAt"):
                 log("youtube_already_released_or_scheduled", video_id=identifier)
                 return
             progress = video.get("processingDetails", {}).get("processingStatus")
@@ -311,6 +312,12 @@ class YouTube:
                 "name": name, "language": "or", "videoId": identifier, "isDraft": False}},
                 media_body=MediaFileUpload(str(directory / "captions.vtt"),
                                            mimetype="text/vtt")).execute()
+            for _ in range(4):
+                if caption["snippet"].get("status") == "serving":
+                    break
+                time.sleep(5)
+                tracks = api.captions().list(part="snippet", videoId=identifier).execute()["items"]
+                caption = next((row for row in tracks if row["snippet"].get("name") == name), caption)
             if caption["snippet"].get("status") != "serving":
                 raise Blocked("YouTube captions are not serving yet")
             state["captions"] = True
@@ -325,6 +332,9 @@ class YouTube:
             state["state"] = "scheduled"
             state["publish_at"] = when.isoformat()
         else:
+            if status.get("privacyStatus") != "private":
+                api.videos().update(part="status", body={"id": identifier, "status": {
+                    "privacyStatus": "private", "containsSyntheticMedia": True}}).execute()
             state["state"] = "private_review"
         self.persist(state)
         log("youtube_ready", video_id=identifier, state=state["state"])
