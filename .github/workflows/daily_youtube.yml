@@ -71,7 +71,7 @@ jobs:
           EDITION: ${{ inputs.edition }}
           MODE: ${{ inputs.mode }}
           VIDEO_RENDER_BACKEND: ${{ vars.VIDEO_RENDER_BACKEND || 'modal' }}
-          VIDEO_MODAL_SHARDS: ${{ vars.VIDEO_MODAL_SHARDS || '8' }}
+          VIDEO_MODAL_SHARDS: ${{ vars.VIDEO_MODAL_SHARDS || '4' }}
           VIDEO_TTS_PARALLEL: ${{ vars.VIDEO_TTS_PARALLEL || '5' }}
           VIDEO_TTS_RPM: ${{ vars.VIDEO_TTS_RPM || '10' }}
           VIDEO_TTS_WAVE_GAP_SECONDS: ${{ vars.VIDEO_TTS_WAVE_GAP_SECONDS || '8' }}
@@ -95,4 +95,4 @@ jobs:
             *) exit 2 ;;
           esac
           if [[ -n "$EDITION" ]]; then args+=(--date "$EDITION"); fi
-          python -m src.video_pipeline.cloud_daily "${args[@]}"
+          python -u -m src.video_pipeline.cloud_daily "${args[@]}"

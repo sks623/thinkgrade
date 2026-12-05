@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from base64 import b64decode
 from bisect import bisect_right
+from contextlib import nullcontext
 import io
 import json
 import math
@@ -14,15 +15,12 @@ import subprocess
 import tempfile
 import time
 
-from .content import Blocked, dump
-from .providers import log
-
 try:
     import modal
 except ImportError:  # Allow local imports & unit tests without modal installed.
     modal = None
 
-DEFAULT_SHARDS = 8
+DEFAULT_SHARDS = 4
 VOLUME_NAME = "swayamprep-render-work"
 APP_NAME = "swayamprep-l4-renderer"
 
@@ -123,11 +121,19 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
         except (OSError, ValueError, subprocess.SubprocessError):
             pass
 
-    display = f":{99 + shard_index}"
+    display_num = 99 + shard_index
+    display = f":{display_num}"
     os.environ["DISPLAY"] = display
     xvfb = subprocess.Popen(["Xvfb", display, "-screen", "0", "1920x1080x24", "-ac"])
     started = time.monotonic()
     local_chunk = Path(f"/tmp/chunk_{shard_index:03d}.mp4")
+    socket_path = Path(f"/tmp/.X11-unix/X{display_num}")
+    for _ in range(50):
+        if socket_path.exists():
+            break
+        if xvfb.poll() is not None:
+            raise RuntimeError(f"Xvfb exited early on display {display} with code {xvfb.returncode}")
+        time.sleep(0.1)
 
     try:
         subprocess.run(["nvidia-smi"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -270,7 +276,7 @@ if modal is not None:
     GPU_IMAGE = (
         modal.Image.debian_slim(python_version="3.11")
         .apt_install(
-            "xvfb", "ffmpeg", "mesa-vulkan-drivers", "vulkan-tools",
+            "xvfb", "ffmpeg", "libvulkan1", "libgl1", "mesa-vulkan-drivers", "vulkan-tools",
             "fonts-noto-core", "fonts-noto-extra",
             "libnss3", "libnspr4", "libatk1.0-0", "libatk-bridge2.0-0",
             "libcups2", "libdrm2", "libdbus-1-3", "libxkbcommon0",
@@ -322,6 +328,9 @@ def render_via_modal(
     shards: int | None = None,
 ) -> tuple[Path, float]:
     """Dispatch frame rendering to parallel Modal L4 GPUs and mux final audio locally."""
+    from .content import Blocked, dump
+    from .providers import log
+
     if modal is None:
         raise Blocked("Modal SDK is not installed in this environment")
     if not os.getenv("MODAL_TOKEN_ID") or not os.getenv("MODAL_TOKEN_SECRET"):
@@ -344,13 +353,15 @@ def render_via_modal(
     video_only = output_dir / f".{result_mp4.stem}-modal-video.mp4"
     temporary = result_mp4.with_name(f".{result_mp4.stem}-{os.getpid()}.mp4")
     try:
-        with app.run():
-            shard_results = list(render_shard.starmap(
-                [(run_key, idx, s, e) for idx, (s, e) in enumerate(ranges)]
-            ))
-            log("modal_l4_shards_complete", run_key=run_key, shards=shard_results)
-            assembled = assemble_shards.remote(run_key, len(ranges), total_frames)
-            log("modal_l4_video_assembled", run_key=run_key, **assembled)
+        output_ctx = modal.enable_output() if hasattr(modal, "enable_output") else nullcontext()
+        with output_ctx:
+            with app.run():
+                shard_results = list(render_shard.starmap(
+                    [(run_key, idx, s, e) for idx, (s, e) in enumerate(ranges)]
+                ))
+                log("modal_l4_shards_complete", run_key=run_key, shards=shard_results)
+                assembled = assemble_shards.remote(run_key, len(ranges), total_frames)
+                log("modal_l4_video_assembled", run_key=run_key, **assembled)
 
         with video_only.open("wb") as handle:
             for chunk in VOLUME.read_file(f"/{run_key}/video_only.mp4"):

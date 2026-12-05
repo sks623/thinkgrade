@@ -306,3 +306,21 @@ def test_kinetic_prism_daily_modal_backend_delegates_to_modal_renderer(monkeypat
     assert video == out / "swayamprep_1mcq_kinetic_prism_2026-12-05.mp4"
     assert called["run_key"].startswith("2026-12-05-1-30-")
     assert "[voice][ducked]amix" in called["audio_filter"]
+
+
+def test_modal_renderer_imports_without_fitz_or_pipeline_deps(monkeypatch):
+    import importlib
+    import sys
+    import src.video_pipeline.modal_renderer as modal_renderer
+
+    for mod in ("fitz", "src.video_pipeline.content", "src.video_pipeline.providers"):
+        monkeypatch.setitem(sys.modules, mod, None)
+    reloaded = importlib.reload(modal_renderer)
+    try:
+        assert reloaded.DEFAULT_SHARDS == 4
+        assert reloaded.compute_shards(16719, reloaded.DEFAULT_SHARDS) == [
+            (0, 4180), (4180, 8360), (8360, 12540), (12540, 16719),
+        ]
+    finally:
+        monkeypatch.undo()
+        importlib.reload(modal_renderer)
