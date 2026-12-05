@@ -414,15 +414,51 @@ def ie_filter(flow, paper, pages, edition, rule):
     return allowed
 
 
+def _collect_rows(raw, expected, key="items"):
+    rows = raw.get(key) if isinstance(raw, dict) else None
+    if not isinstance(rows, list):
+        return {}
+    collected = {}
+    for row in rows:
+        identifier = row.get("id") if isinstance(row, dict) else None
+        if isinstance(identifier, str) and identifier in expected and identifier not in collected:
+            collected[identifier] = row
+    return collected
+
+
+def _validate_written_article(article):
+    if any(not isinstance(article.get(key), str) or not article[key].strip() for key in ("headline", "bluf")):
+        return "missing headline or BLUF"
+    for key in ("pointers", "details", "background", "static"):
+        if not isinstance(article.get(key), list) or any(not isinstance(s, str) or not s.strip() for s in article[key]):
+            return f"bad {key}"
+    if not article["pointers"]:
+        return "no sourced exam pointers"
+    return None
+
+
 def filter_public(flow, rows, stage, rules):
     decisions = {}
     for batch in groups(rows, 14):
-        expected = {r["id"] for r in batch}
-        draft = flow.ask_seek(stage, rules + "\nFinal response instructions: " + PUBLIC_FILTER, {"items": batch})
-        section = row_index(draft, expected)
-        if set(section) != expected or any(type(row.get("allowed")) is not bool for row in section.values()):
+        remaining = list(batch)
+        batch_decisions = {}
+        for attempt in range(2):
+            expected = {r["id"] for r in remaining}
+            data = {"items": remaining} if attempt == 0 else {
+                "items": remaining, "retry_attempt": attempt, "missing_ids": [r["id"] for r in remaining],
+            }
+            draft = flow.ask_seek(stage, rules + "\nFinal response instructions: " + PUBLIC_FILTER, data)
+            for identifier, row in _collect_rows(draft, expected).items():
+                if type(row.get("allowed")) is bool:
+                    batch_decisions[identifier] = row
+            remaining = [r for r in batch if r["id"] not in batch_decisions]
+            if not remaining:
+                break
+            log("preparation_batch_retry", stage=stage, attempt=attempt + 1,
+                remaining=[r["id"] for r in remaining])
+        if remaining:
             raise Blocked(f"{stage} missed or invalidated source decisions")
-        decisions.update(section)
+        decisions.update(batch_decisions)
     dump(flow.directory / f"{stage}_decisions.json", decisions)
     selected = []
     for row in rows:
@@ -461,29 +497,50 @@ def write_articles(flow, stage, rows, rules, covered, file_id):
         for batch_number, batch in enumerate(groups(category_rows, 5), 1):
             expected = {row["id"]: row for row in batch}
             call_stage = f"{stage}_{category_slug}_batch_{batch_number:03}"
-            raw = flow.ask_seek(call_stage, prompt,
-                                {"covered": covered, "category": category,
-                                 "odisha_supplement": category == "Odisha Supplement", "manifest": batch},
-                                max_tokens=18000,
-                                file_id=file_id if any(r["group"] == "IE" for r in batch) else "")
-            items = row_index(raw, expected)
-            omissions = row_index(raw, expected, "skipped")
-            if set(items) & set(omissions) or set(items) | set(omissions) != set(expected):
-                raise Blocked(f"{call_stage} did not account for all approved input IDs")
-            for identifier, article in items.items():
-                if any(not isinstance(article.get(key), str) or not article[key].strip() for key in ("headline", "bluf")):
-                    raise Blocked(f"{call_stage}: missing headline or BLUF for {identifier}")
-                for key in ("pointers", "details", "background", "static"):
-                    if not isinstance(article.get(key), list) or any(not isinstance(s, str) or not s.strip() for s in article[key]):
-                        raise Blocked(f"{call_stage}: bad {key} for {identifier}")
-                if not article["pointers"]:
-                    raise Blocked(f"{call_stage}: no sourced exam pointers for {identifier}")
-                written.append(article | {"source": expected[identifier], "category": category,
-                                          "odisha": category == "Odisha Supplement"})
-            for row in omissions.values():
-                if not isinstance(row.get("reason"), str) or not row["reason"].strip():
-                    raise Blocked(f"{call_stage}: skipped ID lacks a reason")
-                skipped.append(row)
+            resolved_items, resolved_skipped, issues = {}, {}, []
+            remaining = list(batch)
+            for attempt in range(3):
+                data = {"covered": covered, "category": category,
+                        "odisha_supplement": category == "Odisha Supplement", "manifest": remaining}
+                if attempt > 0:
+                    data["retry_attempt"] = attempt
+                    data["missing_ids"] = [row["id"] for row in remaining]
+                    if issues:
+                        data["repair_feedback"] = "; ".join(issues)
+                raw = flow.ask_seek(call_stage, prompt, data, max_tokens=18000,
+                                    file_id=file_id if any(r["group"] == "IE" for r in remaining) else "")
+                issues = []
+                batch_expected = {row["id"] for row in remaining}
+                for identifier, article in _collect_rows(raw, batch_expected, "items").items():
+                    error = _validate_written_article(article)
+                    if error:
+                        issues.append(f"{identifier}: {error}")
+                    else:
+                        resolved_items[identifier] = article
+                for identifier, reason_row in _collect_rows(raw, batch_expected, "skipped").items():
+                    if identifier in resolved_items:
+                        continue
+                    if not isinstance(reason_row.get("reason"), str) or not reason_row["reason"].strip():
+                        issues.append(f"{identifier}: skipped ID lacks a reason")
+                    else:
+                        resolved_skipped[identifier] = reason_row
+                remaining = [row for row in batch
+                             if row["id"] not in resolved_items and row["id"] not in resolved_skipped]
+                if not remaining:
+                    break
+                log("preparation_batch_retry", stage=call_stage, attempt=attempt + 1,
+                    remaining=[row["id"] for row in remaining], issues=issues)
+            if remaining:
+                missing_ids = ", ".join(row["id"] for row in remaining)
+                raise Blocked(f"{call_stage} did not account for all approved input IDs ({missing_ids})")
+            for row in batch:
+                identifier = row["id"]
+                if identifier in resolved_items:
+                    written.append(resolved_items[identifier] | {"source": expected[identifier],
+                                                                 "category": category,
+                                                                 "odisha": category == "Odisha Supplement"})
+                else:
+                    skipped.append(resolved_skipped[identifier])
     dump(flow.directory / f"{stage}_skipped.json", skipped)
     return written
 
@@ -495,12 +552,23 @@ def checked_context(flow, articles, covered):
                   for a in batch for kind in ("background", "static") for i, text in enumerate(a[kind], 1)}
         verified = {}
         if claims:
-            raw = flow.ask_google("prepare_factcheck", CHECK,
-                                  {"covered": covered, "claims": claims}, grounding=True, max_tokens=3800)
-            answers = row_index(raw, claims)
-            if set(answers) != set(claims):
+            answers, citations = {}, []
+            remaining = dict(claims)
+            for attempt in range(2):
+                data = {"covered": covered, "claims": remaining} if attempt == 0 else {
+                    "covered": covered, "claims": remaining, "retry_attempt": attempt,
+                    "missing_ids": list(remaining),
+                }
+                raw = flow.ask_google("prepare_factcheck", CHECK, data, grounding=True, max_tokens=3800)
+                answers.update(_collect_rows(raw, remaining))
+                citations.extend(raw.get("grounding", {}).get("groundingChunks", []))
+                remaining = {key: value for key, value in claims.items() if key not in answers}
+                if not remaining:
+                    break
+                log("preparation_batch_retry", stage="prepare_factcheck", attempt=attempt + 1,
+                    remaining=list(remaining))
+            if remaining:
                 raise Blocked("Fact-check omitted one or more claims; no final digest was marked ready")
-            citations = raw.get("grounding", {}).get("groundingChunks", [])
             for identifier, (headline, kind, text) in claims.items():
                 verdict = answers.get(identifier, {})
                 status, url = verdict.get("status"), verdict.get("url", "")

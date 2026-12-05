@@ -104,3 +104,32 @@ def test_article_prompt_mentions_json_for_deepseek_json_object_mode():
     library = open(GUIDE, encoding="utf-8").read()
     composed = compose_article_prompt(library, "National Affairs", ARTICLE)
     assert "json" in composed.casefold()
+
+
+def test_write_articles_retries_only_omitted_ids_in_a_batch(tmp_path):
+    library = open(GUIDE, encoding="utf-8").read()
+
+    class PartialFlow:
+        directory = tmp_path
+
+        def __init__(self):
+            self.manifests = []
+
+        def ask_seek(self, stage, prompt, data, **kwargs):
+            manifest = data["manifest"]
+            self.manifests.append(([row["id"] for row in manifest], data.get("retry_attempt", 0)))
+            returned = manifest[:1] if len(manifest) > 1 else manifest
+            return {
+                "items": [{"id": row["id"], "headline": row["headline"], "bluf": "A supported BLUF.",
+                           "pointers": ["A supported exam pointer."], "details": ["Supported detail."],
+                           "background": [], "static": []} for row in returned],
+            }
+
+    rows = [
+        {"id": "PIB-1", "headline": "National bill approved", "category": "National Affairs", "group": "PIB"},
+        {"id": "PIB-2", "headline": "Ministry launches portal", "category": "National Affairs", "group": "PIB"},
+    ]
+    flow = PartialFlow()
+    written = write_articles(flow, "prepare_digest_national", rows, library, "2026-12-05", "")
+    assert [row["source"]["id"] for row in written] == ["PIB-1", "PIB-2"]
+    assert flow.manifests == [(["PIB-1", "PIB-2"], 0), (["PIB-2"], 1)]
