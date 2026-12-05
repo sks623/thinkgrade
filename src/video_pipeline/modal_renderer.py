@@ -53,11 +53,85 @@ def title_intro_time(intro_rows: list[dict], frame: int, fps: int = 30) -> tuple
 
 
 def assert_hardware_webgl(renderer_name: str) -> None:
-    """Fail fast if Chromium accidentally dropped back to CPU SwiftShader/llvmpipe."""
+    """Fail fast if Chromium accidentally dropped back to CPU SwiftShader/llvmpipe/lavapipe."""
     text = str(renderer_name or "").strip()
     lower = text.casefold()
-    if not text or "swiftshader" in lower or "llvmpipe" in lower or "softpipe" in lower:
+    if not text or any(tok in lower for tok in ("swiftshader", "llvmpipe", "softpipe", "lavapipe")):
         raise RuntimeError(f"Expected NVIDIA L4 hardware WebGL, got software renderer: {text or 'none'}")
+
+
+def _browser_launch_profiles(display: str) -> list[dict]:
+    """Ordered hardware GPU Chromium profiles for Linux datacenter L4 nodes."""
+    common = [
+        "--no-sandbox", "--disable-dev-shm-usage", "--ignore-gpu-blocklist",
+        "--enable-gpu", "--hide-scrollbars", "--window-size=1920,1080",
+    ]
+    return [
+        {
+            "name": "headless-vulkan",
+            "headless": True,
+            "channel": "chromium",
+            "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
+        {
+            "name": "xvfb-vulkan",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
+        {
+            "name": "headless-egl",
+            "headless": True,
+            "channel": "chromium",
+            "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=gl-egl"],
+        },
+        {
+            "name": "xvfb-gl",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=gl"],
+        },
+    ]
+
+
+def _probe_browser_webgl_and_blit(context) -> tuple[str, float, list[str]]:
+    """Verify hardware WebGL AND non-blank 2D drawImage(webglCanvas) -> toDataURL()."""
+    from base64 import b64decode
+    from PIL import Image, ImageStat
+
+    probe = context.new_page()
+    errors: list[str] = []
+    probe.on("pageerror", lambda err: errors.append(str(err)))
+    try:
+        probe.set_content("<canvas id='g' width='128' height='128'></canvas><canvas id='m' width='128' height='128'></canvas>")
+        result = probe.evaluate("""() => {
+          const g = document.getElementById('g');
+          const m = document.getElementById('m');
+          const gl = g.getContext('webgl2', {preserveDrawingBuffer: true}) || g.getContext('webgl', {preserveDrawingBuffer: true});
+          if (!gl) return {renderer: '', b64: ''};
+          const ext = gl.getExtension('WEBGL_debug_renderer_info');
+          const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
+          gl.viewport(0, 0, 128, 128);
+          gl.enable(gl.SCISSOR_TEST);
+          gl.scissor(0, 0, 64, 128);
+          gl.clearColor(0.95, 0.35, 0.1, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          gl.scissor(64, 0, 64, 128);
+          gl.clearColor(0.1, 0.75, 0.95, 1.0);
+          gl.clear(gl.COLOR_BUFFER_BIT);
+          const ctx = m.getContext('2d');
+          ctx.drawImage(g, 0, 0, 128, 128);
+          return {renderer, b64: m.toDataURL('image/jpeg', 0.94).split(',')[1] || ''};
+        }""")
+        renderer = str(result.get("renderer") or "")
+        b64 = str(result.get("b64") or "")
+        stddev = 0.0
+        if b64:
+            bmp = Image.open(io.BytesIO(b64decode(b64)))
+            stddev = float(max(ImageStat.Stat(bmp).stddev))
+        return renderer, stddev, errors
+    finally:
+        probe.close()
 
 
 def preview_check_frames(timeline: dict, intro_length: int) -> dict[str, int]:
@@ -138,35 +212,47 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
     try:
         subprocess.run(["nvidia-smi"], check=True, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
         with sync_playwright() as playwright:
-            browser = playwright.chromium.launch(
-                headless=False,
-                args=[
-                    f"--display={display}", "--no-sandbox", "--disable-dev-shm-usage",
-                    "--use-angle=vulkan", "--enable-features=Vulkan", "--disable-vulkan-surface",
-                    "--enable-unsafe-webgpu", "--ignore-gpu-blocklist", "--enable-gpu",
-                    "--hide-scrollbars", "--window-size=1920,1080",
-                ],
-            )
+            attempts: list[str] = []
+            browser = None
+            context = None
+            gl_renderer = ""
+            active_profile = ""
+            for profile in _browser_launch_profiles(display):
+                launch_kwargs = {"headless": profile["headless"], "args": profile["args"]}
+                if profile.get("channel"):
+                    launch_kwargs["channel"] = profile["channel"]
+                cand_browser = None
+                cand_context = None
+                try:
+                    cand_browser = playwright.chromium.launch(**launch_kwargs)
+                    cand_context = cand_browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
+                    cand_context.route("https://**/*", lambda route: route.abort())
+                    cand_context.route("http://**/*", lambda route: route.abort())
+                    cand_renderer, blit_stddev, probe_errs = _probe_browser_webgl_and_blit(cand_context)
+                    assert_hardware_webgl(cand_renderer)
+                    if blit_stddev < 10:
+                        raise RuntimeError(f"WebGL 2D blit produced blank canvas (stddev={blit_stddev:.2f}, errors={probe_errs})")
+                    browser = cand_browser
+                    context = cand_context
+                    gl_renderer = cand_renderer
+                    active_profile = profile["name"]
+                    print(f"[shard {shard_index}] GPU browser ready: profile={active_profile} renderer={gl_renderer!r} blit_stddev={blit_stddev:.1f}", flush=True)
+                    break
+                except Exception as exc:
+                    attempts.append(f"{profile['name']}: {exc}")
+                    if cand_context is not None:
+                        cand_context.close()
+                    if cand_browser is not None:
+                        cand_browser.close()
+            if browser is None or context is None:
+                icd_dirs = [str(p) for p in Path("/etc/vulkan/icd.d").glob("*")] + [str(p) for p in Path("/usr/share/vulkan/icd.d").glob("*")]
+                raise RuntimeError(f"No working NVIDIA GPU Chromium profile ({'; '.join(attempts)}; vulkan_icds={icd_dirs})")
             try:
-                context = browser.new_context(viewport={"width": 1920, "height": 1080}, device_scale_factor=1)
-                context.route("https://**/*", lambda route: route.abort())
-                context.route("http://**/*", lambda route: route.abort())
-
-                probe = context.new_page()
-                probe.set_content("<canvas id='g' width='64' height='64'></canvas>")
-                gl_renderer = probe.evaluate("""() => {
-                  const gl = document.getElementById('g').getContext('webgl2')
-                          || document.getElementById('g').getContext('webgl');
-                  if (!gl) return '';
-                  const ext = gl.getExtension('WEBGL_debug_renderer_info');
-                  return ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
-                }""")
-                assert_hardware_webgl(gl_renderer)
-                probe.close()
-
+                page_errors: list[str] = []
                 intro_page = None
                 if start_frame < intro_length or shard_index == 0:
                     intro_page = context.new_page()
+                    intro_page.on("pageerror", lambda err: page_errors.append(f"intro:{err}"))
                     intro_page.set_content(bundle["page"])
                     intro_page.add_script_tag(content=bundle["three_js"])
                     intro_page.add_script_tag(content=bundle["intro_js"])
@@ -180,6 +266,7 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                 video_page = None
                 if end_frame > intro_length or shard_index == 0:
                     video_page = context.new_page()
+                    video_page.on("pageerror", lambda err: page_errors.append(f"video:{err}"))
                     video_page.set_content(bundle["page"])
                     video_page.add_script_tag(content=bundle["three_js"])
                     video_page.add_script_tag(content=bundle["kinetic_js"])
@@ -205,8 +292,13 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                         else:
                             raw = capture(video_page, [frame / fps])[0]
                         bmp = Image.open(io.BytesIO(raw))
-                        if bmp.size != (1920, 1080) or max(ImageStat.Stat(bmp).stddev) < 10:
-                            raise RuntimeError(f"Blank or malformed {name} preview frame")
+                        max_std = max(ImageStat.Stat(bmp).stddev)
+                        if bmp.size != (1920, 1080) or max_std < 10:
+                            raise RuntimeError(
+                                f"Blank or malformed {name} preview frame "
+                                f"(profile={active_profile}, renderer={gl_renderer!r}, size={bmp.size}, "
+                                f"stddev={max_std:.2f}, errors={page_errors[:5]})"
+                            )
                         bmp.save(meta_dir / f"preview_{name}.jpg", quality=92)
 
                     thumb_ctx = browser.new_context(viewport={"width": 1280, "height": 720}, device_scale_factor=1)

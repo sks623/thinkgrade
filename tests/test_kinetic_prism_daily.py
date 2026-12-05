@@ -242,6 +242,8 @@ def test_modal_renderer_shards_and_hardware_webgl_guard():
     assert_hardware_webgl("ANGLE (NVIDIA, Vulkan 1.3.277 Device (NVIDIA L4))")
     with pytest.raises(RuntimeError, match="software renderer"):
         assert_hardware_webgl("Google SwiftShader")
+    with pytest.raises(RuntimeError, match="software renderer"):
+        assert_hardware_webgl("ANGLE (Vulkan 1.3 lavapipe)")
 
     assert title_intro_time([{"start": 0, "length": 100, "intro_index": 0}], 0)[0] == "intro"
 
