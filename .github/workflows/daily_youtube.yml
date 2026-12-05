@@ -78,16 +78,24 @@ jobs:
       - name: Install render and word alignment dependencies
         if: steps.ready.outputs.ready == 'true'
         run: |
-          python -m pip install -r src/video_pipeline/requirements-corridor.txt
+          python -m pip install --no-cache-dir -r src/video_pipeline/requirements-corridor.txt
           python -m playwright install --with-deps chromium
           npm ci --prefix src/video_pipeline/renderer --no-audit --no-fund
+          if ! command -v ffmpeg >/dev/null 2>&1 || ! command -v ffprobe >/dev/null 2>&1; then
+            sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
           ffmpeg -version
-          echo "VIDEO_CHROME=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          ffprobe -version
+          chrome_bin="$(command -v google-chrome || true)"
+          if [[ -n "$chrome_bin" ]]; then
+            echo "VIDEO_CHROME=$chrome_bin" >> "$GITHUB_ENV"
+          fi
       - name: Produce or review the lesson
         if: steps.ready.outputs.ready == 'true'
         env:
           EDITION: ${{ inputs.edition }}
           MODE: ${{ inputs.mode }}
+          VIDEO_SOFTWARE_RENDER: "1"
           VIDEO_FREE_GEMINI_CONFIRMED: ${{ vars.VIDEO_FREE_GEMINI_CONFIRMED }}
           VIDEO_DRIVE_FOLDER: ${{ vars.VIDEO_DRIVE_FOLDER }}
           VIDEO_YOUTUBE_CHANNEL: ${{ vars.VIDEO_YOUTUBE_CHANNEL }}

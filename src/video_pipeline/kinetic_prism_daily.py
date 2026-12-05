@@ -10,6 +10,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import time
 import wave
 
@@ -135,8 +136,12 @@ def _chrome_executable() -> str | None:
 
 def _chromium_args() -> list[str]:
     if os.environ.get("VIDEO_SOFTWARE_RENDER") == "1":
-        return ["--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
-    return ["--enable-unsafe-swiftshader"]
+        args = ["--use-gl=angle", "--use-angle=swiftshader", "--enable-unsafe-swiftshader"]
+    else:
+        args = ["--enable-unsafe-swiftshader"]
+    if sys.platform.startswith("linux"):
+        args.append("--no-sandbox")
+    return args
 
 
 def stage_items(items: list[dict], bullets: dict[str, dict]) -> list[dict]:

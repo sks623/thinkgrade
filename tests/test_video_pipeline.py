@@ -302,3 +302,15 @@ def test_real_three_remotion_ffmpeg_render(tmp_path):
     fake_lesson(directory)
     assert render(directory).stat().st_size > 10000
     assert (directory / "thumbnail.jpg").stat().st_size > 10000
+
+
+def test_kinetic_prism_chromium_args_enable_swiftshader_and_linux_sandbox(monkeypatch):
+    from src.video_pipeline import kinetic_prism_daily
+
+    monkeypatch.setenv("VIDEO_SOFTWARE_RENDER", "1")
+    monkeypatch.setattr(kinetic_prism_daily.sys, "platform", "linux")
+    args = kinetic_prism_daily._chromium_args()
+    assert "--use-gl=angle" in args
+    assert "--use-angle=swiftshader" in args
+    assert "--enable-unsafe-swiftshader" in args
+    assert "--no-sandbox" in args
