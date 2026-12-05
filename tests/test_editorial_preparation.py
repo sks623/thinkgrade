@@ -304,3 +304,46 @@ def test_odisha_collection_falls_back_to_pib_odisha_when_rss_fails(tmp_path, mon
     p.collect_public_sources(edition)
     rows = json.loads((target / f"odisha_feed_{edition}.json").read_text(encoding="utf-8"))
     assert len(rows) == 1 and rows[0]["headline"] == "Bhubaneswar Project"
+
+
+def test_decode_object_handles_fences_literal_newlines_and_retries_invalid_json(monkeypatch):
+    from src.video_pipeline import providers
+
+    assert providers.decode_object("```json\n{\"text\": \"line1\nline2\"}\n```", "DeepSeek") == {
+        "text": "line1\nline2"
+    }
+
+    calls = []
+
+    class FakeResponse:
+        status_code = 200
+
+        def __init__(self, lines):
+            self._lines = lines
+
+        def iter_lines(self):
+            return iter(self._lines)
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            return False
+
+    def fake_http(_session, _operation, _method, _url, **_kwargs):
+        calls.append(len(calls) + 1)
+        if len(calls) == 1:
+            return FakeResponse([
+                b'data: {"choices": [{"delta": {"content": "{bad"}, "finish_reason": "stop"}]}',
+                b"data: [DONE]",
+            ])
+        return FakeResponse([
+            b'data: {"choices": [{"delta": {"content": "{\\"items\\": []}"}, "finish_reason": "stop"}]}',
+            b"data: [DONE]",
+        ])
+
+    monkeypatch.setenv("VIDEO_DEEPSEEK_API_KEY", "sk-test")
+    monkeypatch.setattr(providers, "http", fake_http)
+    client = providers.DeepSeek()
+    assert client.json("Return JSON", {}, stage="prepare_digest_test", stream=True) == {"items": []}
+    assert len(calls) == 2

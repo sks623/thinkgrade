@@ -109,40 +109,78 @@ class DeepSeek:
                 "messages": [{"role": "system", "content": prompt}, {"role": "user", "content": content}]}
         if stream:
             body.update(stream=True, stream_options={"include_usage": True})
-        response = http(self.session, stage or "deepseek_questions", "POST", f"{DEEPSEEK}/chat/completions",
-                        timeout=240, json=body, stream=stream)
-        if stream:
-            usage, finish, text = {}, None, []
-            with response:
-                for line in response.iter_lines():
-                    if not line.startswith(b"data:"):
+        for attempt in range(2):
+            response = http(self.session, stage or "deepseek_questions", "POST", f"{DEEPSEEK}/chat/completions",
+                            timeout=240, json=body, stream=stream)
+            if stream:
+                usage, finish, text = {}, None, []
+                with response:
+                    for line in response.iter_lines():
+                        if not line.startswith(b"data:"):
+                            continue
+                        data = line[5:].strip()
+                        if data == b"[DONE]":
+                            break
+                        event = json.loads(data)
+                        usage = event.get("usage") or usage
+                        for choice in event.get("choices") or []:
+                            text.append(choice.get("delta", {}).get("content") or "")
+                            finish = choice.get("finish_reason") or finish
+                if self.usage:
+                    self.usage.record(stage, usage)
+                if finish != "stop":
+                    if attempt == 0:
+                        log("json_retry", operation=stage or "deepseek_questions", reason=f"incomplete:{finish}")
                         continue
-                    data = line[5:].strip()
-                    if data == b"[DONE]":
-                        break
-                    event = json.loads(data)
-                    usage = event.get("usage") or usage
-                    for choice in event.get("choices", []):
-                        text.append(choice.get("delta", {}).get("content") or "")
-                        finish = choice.get("finish_reason") or finish
+                    raise Blocked(f"DeepSeek returned incomplete streamed JSON ({finish})")
+                try:
+                    return decode_object("".join(text), "DeepSeek")
+                except Blocked as exc:
+                    if attempt == 0:
+                        log("json_retry", operation=stage or "deepseek_questions", reason=str(exc))
+                        continue
+                    raise
+            result = response.json()
             if self.usage:
-                self.usage.record(stage, usage)
-            if finish != "stop":
-                raise Blocked(f"DeepSeek returned incomplete streamed JSON ({finish})")
-            return decode_object("".join(text), "DeepSeek")
-        result = response.json()
-        if self.usage:
-            self.usage.record(stage or ("mcq" if file_id else "mcq_qa"), result.get("usage"))
-        choice = result["choices"][0]
-        if choice.get("finish_reason") != "stop":
-            raise Blocked("DeepSeek did not return a complete JSON response")
-        return decode_object(choice["message"]["content"], "DeepSeek")
+                self.usage.record(stage or ("mcq" if file_id else "mcq_qa"), result.get("usage"))
+            choice = (result.get("choices") or [{}])[0]
+            if choice.get("finish_reason") != "stop":
+                if attempt == 0:
+                    log("json_retry", operation=stage or "deepseek_questions",
+                        reason=f"incomplete:{choice.get('finish_reason')}")
+                    continue
+                raise Blocked("DeepSeek did not return a complete JSON response")
+            try:
+                return decode_object(choice["message"]["content"], "DeepSeek")
+            except Blocked as exc:
+                if attempt == 0:
+                    log("json_retry", operation=stage or "deepseek_questions", reason=str(exc))
+                    continue
+                raise
+        raise AssertionError("unreachable")
 
 
 def decode_object(data: str, provider: str) -> dict:
-    try:
-        value = json.loads(data)
-    except (TypeError, ValueError):
+    if not isinstance(data, str):
+        raise Blocked(f"{provider} returned invalid JSON")
+    cleaned = re.sub(r"^\s*```(?:json)?\s*|\s*```\s*$", "", data.strip(), flags=re.I)
+    decoder = json.JSONDecoder(strict=False)
+    value = None
+    for candidate in (cleaned,):
+        try:
+            value = decoder.decode(candidate)
+            break
+        except ValueError:
+            start = candidate.find("{")
+            if start != -1:
+                try:
+                    value, _ = decoder.raw_decode(candidate, start)
+                    break
+                except ValueError:
+                    pass
+    if value is None:
+        log("json_decode_error", provider=provider, chars=len(cleaned),
+            head=cleaned[:80], tail=cleaned[-80:])
         raise Blocked(f"{provider} returned invalid JSON") from None
     if not isinstance(value, dict):
         raise Blocked(f"{provider} returned an unexpected JSON shape")
