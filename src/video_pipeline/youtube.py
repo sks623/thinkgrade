@@ -286,7 +286,7 @@ class YouTube:
         api = build("youtube", "v3", cache_discovery=False, credentials=self.session.credentials)
         progress = None
         status = {}
-        for attempt in range(80):
+        for attempt in range(12):
             video = self.status(identifier)
             status = video["status"]
             if status["privacyStatus"] == "public" or status.get("publishAt"):
@@ -296,13 +296,16 @@ class YouTube:
                 api.videos().update(part="status", body={"id": identifier, "status": {
                     "privacyStatus": "private", "containsSyntheticMedia": True}}).execute()
                 status["privacyStatus"] = "private"
+            upload_status = status.get("uploadStatus")
             progress = video.get("processingDetails", {}).get("processingStatus")
-            if progress == "succeeded":
+            if progress in ("failed", "terminated") or upload_status in ("rejected", "failed", "deleted"):
+                raise Blocked(f"YouTube processing: {progress or upload_status or 'failed'}")
+            if progress == "succeeded" or upload_status in ("uploaded", "processed"):
                 break
-            if progress in ("failed", "terminated") or attempt == 79:
-                raise Blocked(f"YouTube processing: {progress or 'pending'}")
-            log("youtube_processing_wait", video_id=identifier, status=progress or "pending", attempt=attempt + 1)
-            time.sleep(15)
+            log("youtube_processing_wait", video_id=identifier, status=progress or upload_status or "pending", attempt=attempt + 1)
+            time.sleep(5)
+        else:
+            raise Blocked(f"YouTube upload incomplete: {progress or status.get('uploadStatus') or 'pending'}")
         if not state.get("thumbnail"):
             api.thumbnails().set(videoId=identifier, media_body=MediaFileUpload(
                 str(directory / "thumbnail.jpg"), mimetype="image/jpeg")).execute(num_retries=2)

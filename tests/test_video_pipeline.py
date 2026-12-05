@@ -314,3 +314,53 @@ def test_kinetic_prism_chromium_args_enable_swiftshader_and_linux_sandbox(monkey
     assert "--use-angle=swiftshader" in args
     assert "--enable-unsafe-swiftshader" in args
     assert "--no-sandbox" in args
+
+
+def test_youtube_finalize_sets_thumbnail_and_captions_while_processing(monkeypatch, tmp_path):
+    from types import SimpleNamespace
+    import googleapiclient.discovery as discovery
+    import googleapiclient.http as ghttp
+    from src.video_pipeline.youtube import YouTube
+
+    (tmp_path / "thumbnail.jpg").write_bytes(b"jpg")
+    (tmp_path / "captions.vtt").write_text("WEBVTT\n", encoding="utf-8")
+
+    calls = []
+
+    class FakeApi:
+        def thumbnails(self):
+            return SimpleNamespace(set=lambda **kw: SimpleNamespace(
+                execute=lambda **ek: calls.append(("thumb", kw["videoId"]))))
+
+        def captions(self):
+            return SimpleNamespace(
+                list=lambda **kw: SimpleNamespace(execute=lambda: {"items": []}),
+                insert=lambda **kw: SimpleNamespace(execute=lambda: (
+                    calls.append(("caption", kw["body"]["snippet"]["videoId"])),
+                    {"snippet": {"status": "serving"}},
+                )[1]),
+            )
+
+    monkeypatch.setattr(discovery, "build", lambda *a, **k: FakeApi())
+    monkeypatch.setattr(ghttp, "MediaFileUpload", lambda path, mimetype=None: (path, mimetype))
+
+    yt = YouTube.__new__(YouTube)
+    yt.session = SimpleNamespace(credentials=object())
+    yt.persist = lambda state: calls.append(("persist", state.copy()))
+    yt.status = lambda vid: {
+        "status": {"privacyStatus": "private", "uploadStatus": "uploaded"},
+        "processingDetails": {"processingStatus": "processing"},
+    }
+    state = {"video_id": "vid123"}
+    yt.finalize(state, tmp_path, schedule=False)
+    assert state["thumbnail"] is True
+    assert state["captions"] is True
+    assert state["state"] == "private_review"
+    assert ("thumb", "vid123") in calls and ("caption", "vid123") in calls
+
+    yt.status = lambda vid: {
+        "status": {"privacyStatus": "private", "uploadStatus": "uploaded"},
+        "processingDetails": {"processingStatus": "failed"},
+    }
+    with pytest.raises(Blocked, match="YouTube processing: failed"):
+        yt.finalize({"video_id": "vid123"}, tmp_path, schedule=False)
