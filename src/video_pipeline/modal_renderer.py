@@ -68,34 +68,45 @@ def _browser_launch_profiles(display: str) -> list[dict]:
     ]
     return [
         {
+            "name": "headless-vulkan-2dcpu",
+            "headless": True,
+            "channel": "chromium",
+            "args": ["--headless=new", *common, "--disable-accelerated-2d-canvas",
+                     "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
+        {
+            "name": "xvfb-vulkan-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--disable-accelerated-2d-canvas",
+                     "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
+        {
+            "name": "headless-egl-2dcpu",
+            "headless": True,
+            "channel": "chromium",
+            "args": ["--headless=new", *common, "--disable-accelerated-2d-canvas",
+                     "--use-gl=angle", "--use-angle=gl-egl"],
+        },
+        {
+            "name": "xvfb-gl-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--disable-accelerated-2d-canvas",
+                     "--use-gl=angle", "--use-angle=gl"],
+        },
+        {
             "name": "headless-vulkan",
             "headless": True,
             "channel": "chromium",
             "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=vulkan",
                      "--enable-features=Vulkan", "--disable-vulkan-surface"],
         },
-        {
-            "name": "xvfb-vulkan",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=vulkan",
-                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
-        },
-        {
-            "name": "headless-egl",
-            "headless": True,
-            "channel": "chromium",
-            "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=gl-egl"],
-        },
-        {
-            "name": "xvfb-gl",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=gl"],
-        },
     ]
 
 
 def _probe_browser_webgl_and_blit(context) -> tuple[str, float, list[str]]:
-    """Verify hardware WebGL AND non-blank 2D drawImage(webglCanvas) -> toDataURL()."""
+    """Verify hardware WebGL2 (1920x1080 alpha+AA) AND 2D {alpha:false}+reset()+drawImage()."""
     from base64 import b64decode
     from PIL import Image, ImageStat
 
@@ -103,24 +114,28 @@ def _probe_browser_webgl_and_blit(context) -> tuple[str, float, list[str]]:
     errors: list[str] = []
     probe.on("pageerror", lambda err: errors.append(str(err)))
     try:
-        probe.set_content("<canvas id='g' width='128' height='128'></canvas><canvas id='m' width='128' height='128'></canvas>")
+        probe.set_content("<canvas id='g' width='1920' height='1080'></canvas><canvas id='m' width='1920' height='1080'></canvas>")
         result = probe.evaluate("""() => {
           const g = document.getElementById('g');
           const m = document.getElementById('m');
-          const gl = g.getContext('webgl2', {preserveDrawingBuffer: true}) || g.getContext('webgl', {preserveDrawingBuffer: true});
+          const gl = g.getContext('webgl2', {alpha: true, antialias: true, preserveDrawingBuffer: true})
+                  || g.getContext('webgl', {alpha: true, antialias: true, preserveDrawingBuffer: true});
           if (!gl) return {renderer: '', b64: ''};
           const ext = gl.getExtension('WEBGL_debug_renderer_info');
           const renderer = ext ? String(gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) || '') : String(gl.getParameter(gl.RENDERER) || '');
-          gl.viewport(0, 0, 128, 128);
+          gl.viewport(0, 0, 1920, 1080);
           gl.enable(gl.SCISSOR_TEST);
-          gl.scissor(0, 0, 64, 128);
+          gl.scissor(0, 0, 960, 1080);
           gl.clearColor(0.95, 0.35, 0.1, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT);
-          gl.scissor(64, 0, 64, 128);
+          gl.scissor(960, 0, 960, 1080);
           gl.clearColor(0.1, 0.75, 0.95, 1.0);
           gl.clear(gl.COLOR_BUFFER_BIT);
-          const ctx = m.getContext('2d');
-          ctx.drawImage(g, 0, 0, 128, 128);
+          const ctx = m.getContext('2d', {alpha: false});
+          if (typeof ctx.reset === 'function') ctx.reset();
+          ctx.fillStyle = '#07090f';
+          ctx.fillRect(0, 0, 1920, 1080);
+          ctx.drawImage(g, 0, 0, 1920, 1080);
           return {renderer, b64: m.toDataURL('image/jpeg', 0.94).split(',')[1] || ''};
         }""")
         renderer = str(result.get("renderer") or "")
@@ -253,6 +268,7 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                 if start_frame < intro_length or shard_index == 0:
                     intro_page = context.new_page()
                     intro_page.on("pageerror", lambda err: page_errors.append(f"intro:{err}"))
+                    intro_page.on("console", lambda msg: page_errors.append(f"intro_con:{msg.text}") if msg.type in ("error", "warning") else None)
                     intro_page.set_content(bundle["page"])
                     intro_page.add_script_tag(content=bundle["three_js"])
                     intro_page.add_script_tag(content=bundle["intro_js"])
@@ -267,6 +283,7 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                 if end_frame > intro_length or shard_index == 0:
                     video_page = context.new_page()
                     video_page.on("pageerror", lambda err: page_errors.append(f"video:{err}"))
+                    video_page.on("console", lambda msg: page_errors.append(f"video_con:{msg.text}") if msg.type in ("error", "warning") else None)
                     video_page.set_content(bundle["page"])
                     video_page.add_script_tag(content=bundle["three_js"])
                     video_page.add_script_tag(content=bundle["kinetic_js"])
