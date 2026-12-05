@@ -26,7 +26,7 @@ TOKEN = Path(os.getenv("SWAYAMPREP_GMAIL_TOKEN_PATH") or (
     Path(os.getenv("LOCALAPPDATA") or (Path.home() / ".config")) / "SwayamPrep" / "gmail" / "token.json"
 ))
 ROOT = Path(__file__).resolve().parents[2]
-MAX_PDF_BYTES = 40 * 1024 * 1024
+MAX_PDF_BYTES = 120 * 1024 * 1024
 PUBLISHER = "accounts.indianexpress.com"
 PDF_HOST = "pdf.indianexpress.com"
 VIEWER = "/medilogySDK/pdf-behind-sso/pdf.html"

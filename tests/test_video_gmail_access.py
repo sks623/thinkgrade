@@ -64,3 +64,7 @@ def test_cloud_grant_can_be_loaded_from_environment_without_a_token_file(monkeyp
 
     assert credentials.refresh_token == "refresh-token"
     assert credentials.scopes == [gmail.SCOPE]
+
+
+def test_pdf_size_limit_accommodates_large_weekend_editions():
+    assert gmail.MAX_PDF_BYTES >= 100 * 1024 * 1024
