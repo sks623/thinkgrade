@@ -319,10 +319,18 @@ def test_modal_renderer_imports_without_fitz_or_pipeline_deps(monkeypatch):
         monkeypatch.setitem(sys.modules, mod, None)
     reloaded = importlib.reload(modal_renderer)
     try:
-        assert reloaded.DEFAULT_SHARDS == 4
+        assert reloaded.DEFAULT_SHARDS == 8
         assert reloaded.compute_shards(16719, reloaded.DEFAULT_SHARDS) == [
-            (0, 4180), (4180, 8360), (8360, 12540), (12540, 16719),
+            (0, 2090), (2090, 4180), (4180, 6270), (6270, 8360),
+            (8360, 10450), (10450, 12540), (12540, 14630), (14630, 16719),
         ]
     finally:
         monkeypatch.undo()
         importlib.reload(modal_renderer)
+
+
+def test_modal_renderer_probe_frame_count_strips_trailing_comma(monkeypatch, tmp_path):
+    from src.video_pipeline import modal_renderer
+
+    monkeypatch.setattr(modal_renderer.subprocess, "check_output", lambda *a, **k: "4180,\n")
+    assert modal_renderer._probe_frame_count(tmp_path / "chunk_000.mp4") == 4180

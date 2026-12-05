@@ -20,7 +20,7 @@ try:
 except ImportError:  # Allow local imports & unit tests without modal installed.
     modal = None
 
-DEFAULT_SHARDS = 4
+DEFAULT_SHARDS = 8
 VOLUME_NAME = "swayamprep-render-work"
 APP_NAME = "swayamprep-l4-renderer"
 
@@ -69,6 +69,17 @@ def _browser_launch_profiles(display: str) -> list[dict]:
     ]
     return [
         {
+            "name": "xvfb-vulkan-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=vulkan",
+                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
+        },
+        {
+            "name": "xvfb-gl-2dcpu",
+            "headless": False,
+            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=gl"],
+        },
+        {
             "name": "headless-egl-2dcpu",
             "headless": True,
             "channel": "chromium",
@@ -79,17 +90,6 @@ def _browser_launch_profiles(display: str) -> list[dict]:
             "headless": True,
             "channel": "chromium",
             "args": ["--headless=new", *common, "--use-gl=angle", "--use-angle=vulkan",
-                     "--enable-features=Vulkan", "--disable-vulkan-surface"],
-        },
-        {
-            "name": "xvfb-gl-2dcpu",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=gl"],
-        },
-        {
-            "name": "xvfb-vulkan-2dcpu",
-            "headless": False,
-            "args": [f"--display={display}", *common, "--use-gl=angle", "--use-angle=vulkan",
                      "--enable-features=Vulkan", "--disable-vulkan-surface"],
         },
     ]
@@ -181,10 +181,10 @@ def preview_check_frames(timeline: dict, intro_length: int) -> dict[str, int]:
 def _probe_frame_count(mp4_path: Path) -> int:
     out = subprocess.check_output(
         ["ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets",
-         "-show_entries", "stream=nb_read_packets", "-of", "csv=p=0", str(mp4_path)],
+         "-show_entries", "stream=nb_read_packets", "-of", "default=noprint_wrappers=1:nokey=1", str(mp4_path)],
         text=True, timeout=60,
     ).strip()
-    return int(out.splitlines()[0])
+    return int(out.splitlines()[0].strip().rstrip(","))
 
 
 def _nvenc_command(fps: int, shard_frames: int, output_mp4: Path) -> list[str]:
@@ -362,7 +362,7 @@ def _render_shard_impl(run_key: str, shard_index: int, start_frame: int, end_fra
                 cmd = _nvenc_command(fps, shard_frames, local_chunk)
                 with subprocess.Popen(cmd, stdin=subprocess.PIPE) as ffmpeg:
                     try:
-                        chunk_size = 24
+                        chunk_size = 48
                         for offset in range(start_frame, end_frame, chunk_size):
                             batch = list(range(offset, min(offset + chunk_size, end_frame)))
                             captures: dict[int, bytes] = {}
