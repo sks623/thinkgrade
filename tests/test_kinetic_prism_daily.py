@@ -141,7 +141,8 @@ def test_audio_mix_preserves_48khz_stereo_music():
         {"kind": "question", "item": "q1", "start": 300, "length": 90},
     ]}
     graph, metadata = audio_mix_filter(timeline)
-    assert "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[voice]" in graph
+    assert "aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[voice][voice_sc]" in graph
+    assert "[bed][voice_sc]sidechaincompress" in graph
     assert "[voice][ducked]amix" in graph
     assert metadata["output_audio"] == "48 kHz stereo AAC"
 

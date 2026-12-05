@@ -227,10 +227,10 @@ def audio_mix_filter(timeline: dict) -> tuple[str, dict]:
     duration = timeline["frames"] / timeline["fps"]
     fade_out_start = max(0.0, duration - 2.5)
     graph = (
-        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo[voice];"
+        "[1:a]aresample=48000,aformat=sample_fmts=fltp:channel_layouts=stereo,asplit=2[voice][voice_sc];"
         f"[2:a]volume='{gain_expr}':eval=frame,afade=t=in:st=0:d=1.1,"
         f"afade=t=out:st={fade_out_start:.3f}:d=2.5[bed];"
-        "[bed][voice]sidechaincompress=threshold=0.055:ratio=3.4:attack=28:release=360[ducked];"
+        "[bed][voice_sc]sidechaincompress=threshold=0.055:ratio=3.4:attack=28:release=360[ducked];"
         "[voice][ducked]amix=inputs=2:duration=first:dropout_transition=0:weights='1 1':normalize=0,"
         "alimiter=limit=0.94[aout]"
     )
