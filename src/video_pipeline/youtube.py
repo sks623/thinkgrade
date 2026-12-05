@@ -60,7 +60,8 @@ def _episode_tags(day: date, edition_label: str, covered_label: str, timeline: d
         key = clean.casefold()
         if key in seen:
             continue
-        extra = len(clean) + (1 if tags else 0)
+        quoted_len = len(clean) + (2 if " " in clean else 0)
+        extra = quoted_len + (1 if tags else 0)
         if used + extra > MAX_TAG_CHARS:
             continue
         seen.add(key)

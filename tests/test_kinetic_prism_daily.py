@@ -173,6 +173,8 @@ def test_youtube_metadata_uses_dynamic_date_odia_title_and_tags():
     assert "currentaffairs in odia" in snippet["tags"]
     assert "4 December 2026 Current Affairs" in snippet["tags"]
     assert len(",".join(snippet["tags"])) <= 480
+    yt_quoted = sum(len(t) + (2 if " " in t else 0) for t in snippet["tags"]) + len(snippet["tags"]) - 1
+    assert yt_quoted <= 480
 
 
 def test_thumbnail_hook_and_three_question_selection():
