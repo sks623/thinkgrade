@@ -306,10 +306,11 @@ class Drive:
 
         temporary = destination.with_suffix(destination.suffix + ".transfer")
         with temporary.open("wb") as handle:
-            request = MediaIoBaseDownload(handle, self.api.files().get_media(fileId=file_id))
+            request = MediaIoBaseDownload(
+                handle, self.api.files().get_media(fileId=file_id), chunksize=16 * 1024 * 1024)
             complete = False
             while not complete:
-                _, complete = request.next_chunk(num_retries=2)
+                _, complete = request.next_chunk(num_retries=5)
         temporary.replace(destination)
 
     def json(self, file_id: str):

@@ -255,9 +255,16 @@ def video(edition: str, limit: int = 20, *, upload: bool = True) -> Path | None:
         if not archived_file:
             raise Blocked("Video archive index points to a missing MP4")
         video_path = video_dir / archive["name"]
-        drive.fetch(archived_file["id"], video_path)
-        if sha(video_path) != archive.get("sha256"):
-            raise Blocked("Permanent video archive checksum failed")
+        expected_sha = archive.get("sha256")
+        local_rendered = video_dir / f"swayamprep_{count}mcq_kinetic_prism_{edition}.mp4"
+        if video_path.is_file() and sha(video_path) == expected_sha:
+            pass
+        elif local_rendered.is_file() and sha(local_rendered) == expected_sha:
+            _copy_verified(local_rendered, video_path)
+        else:
+            drive.fetch(archived_file["id"], video_path)
+            if sha(video_path) != expected_sha:
+                raise Blocked("Permanent video archive checksum failed")
         _restore_video_artifacts(drive, render_folder, video_dir)
     else:
         video_path = kinetic_prism_daily.run(
