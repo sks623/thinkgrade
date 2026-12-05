@@ -98,3 +98,9 @@ def test_mcq_visual_theme_uses_saved_category_not_headline_guess():
     assert staged["category"] == "Banking and Finance"
     assert staged["visualTheme"] == "capital_orbit"
     assert staged["visualAccent"] == "#34D399"
+
+
+def test_article_prompt_mentions_json_for_deepseek_json_object_mode():
+    library = open(GUIDE, encoding="utf-8").read()
+    composed = compose_article_prompt(library, "National Affairs", ARTICLE)
+    assert "json" in composed.casefold()

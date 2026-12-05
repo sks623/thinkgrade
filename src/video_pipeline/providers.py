@@ -48,23 +48,22 @@ def http(session, operation: str, method: str, url: str, *,
             log("http", operation=operation, status=response.status_code, attempt=attempt)
             if response.status_code < 300:
                 return response
-            if response.status_code in (402, 429):
+            if response.status_code in (402, 429) or response.status_code not in (500, 502, 503, 504) or not retry or attempt == 3:
                 try:
                     error = response.json().get("error", {})
                 except (ValueError, AttributeError):
                     error = {}
-                message = re.sub(r"AIza[0-9A-Za-z_-]{20,}", "[REDACTED]",
+                message = re.sub(r"(?:AIza[0-9A-Za-z_-]{20,}|sk-[0-9A-Za-z_-]{16,})", "[REDACTED]",
                                  str(error.get("message", "")))[:320]
                 retry_after = response.headers.get("Retry-After", "")[:48]
-                log("http_quota", operation=operation, status=response.status_code,
-                    retry_after=retry_after or None, error_status=error.get("status"),
-                    message=message or "Provider did not include a quota description")
+                event_name = "http_quota" if response.status_code in (402, 429) else "http_error"
+                log(event_name, operation=operation, status=response.status_code,
+                    retry_after=retry_after or None, error_status=error.get("status") or error.get("code"),
+                    message=message or "Provider did not include an error description")
                 detail = f"; retry after {retry_after}s" if retry_after.isdigit() else ""
                 if message:
                     detail += f"; {message}"
                 raise Blocked(f"{operation}: HTTP {response.status_code}{detail}")
-            if response.status_code not in (500, 502, 503, 504) or not retry or attempt == 3:
-                raise Blocked(f"{operation}: HTTP {response.status_code}")
             raw_delay = response.headers.get("Retry-After", "")
             delay = max(10 * attempt, int(raw_delay)) if raw_delay.isdigit() else 10 * attempt
             if delay > 60:

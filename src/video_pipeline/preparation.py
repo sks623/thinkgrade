@@ -60,7 +60,7 @@ eligible. Preserve exact dates, numbers, entities and qualifications. The
 background and static points are proposed claims, not checked facts. Omit any
 uncertain claims. No invented content, no external knowledge in the current
 news, no source footers. Follow the supplied editorial format by category.
-Return only {"items":[{"id":"input ID","headline":"any precise exam headline",
+Return valid JSON only: {"items":[{"id":"input ID","headline":"any precise exam headline",
 "bluf":"40 to 60 words","pointers":["self-contained exam point"],
 "details":["paragraph"],"background":["atomic claim"],"static":["atomic claim"]}],
 "skipped":[{"id":"input ID","reason":"why"}]}. Keep 4-7 distinct pointers,
