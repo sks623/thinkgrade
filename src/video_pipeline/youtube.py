@@ -283,22 +283,26 @@ class YouTube:
         from googleapiclient.http import MediaFileUpload
 
         identifier = state["video_id"]
+        api = build("youtube", "v3", cache_discovery=False, credentials=self.session.credentials)
         progress = None
         status = {}
-        for attempt in range(24):
+        for attempt in range(80):
             video = self.status(identifier)
             status = video["status"]
             if status["privacyStatus"] == "public" or status.get("publishAt"):
                 log("youtube_already_released_or_scheduled", video_id=identifier)
                 return
+            if status.get("privacyStatus") != "private" and not schedule:
+                api.videos().update(part="status", body={"id": identifier, "status": {
+                    "privacyStatus": "private", "containsSyntheticMedia": True}}).execute()
+                status["privacyStatus"] = "private"
             progress = video.get("processingDetails", {}).get("processingStatus")
             if progress == "succeeded":
                 break
-            if progress in ("failed", "terminated") or attempt == 23:
+            if progress in ("failed", "terminated") or attempt == 79:
                 raise Blocked(f"YouTube processing: {progress or 'pending'}")
             log("youtube_processing_wait", video_id=identifier, status=progress or "pending", attempt=attempt + 1)
             time.sleep(15)
-        api = build("youtube", "v3", cache_discovery=False, credentials=self.session.credentials)
         if not state.get("thumbnail"):
             api.thumbnails().set(videoId=identifier, media_body=MediaFileUpload(
                 str(directory / "thumbnail.jpg"), mimetype="image/jpeg")).execute(num_retries=2)
