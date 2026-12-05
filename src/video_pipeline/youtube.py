@@ -3,8 +3,11 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 from pathlib import Path
 import re
+import time
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo
+
+import requests
 
 from .content import Blocked, sha
 from .providers import credentials, http, log, required
@@ -214,9 +217,23 @@ class YouTube:
                 "www.googleapis.com", "youtube.googleapis.com"):
             raise Blocked("Invalid saved YouTube upload session")
         length = video.stat().st_size
-        response = self.session.put(uri, data=b"", timeout=45,
-                                    headers={"Content-Length": "0", "Content-Range": f"bytes */{length}"},
-                                    allow_redirects=False)
+
+        def _query_offset() -> requests.Response:
+            for attempt in range(4):
+                try:
+                    return self.session.put(
+                        uri, data=b"", timeout=45,
+                        headers={"Content-Length": "0", "Content-Range": f"bytes */{length}"},
+                        allow_redirects=False,
+                    )
+                except requests.RequestException as exc:
+                    if attempt == 3:
+                        raise Blocked(f"YouTube upload resume check failed ({type(exc).__name__})") from None
+                    time.sleep(5 * (attempt + 1))
+            raise AssertionError("unreachable")
+
+        response = _query_offset()
+        retries = 0
         while response.status_code == 308:
             match = re.fullmatch(r"bytes=0-(\d+)", response.headers.get("Range", ""))
             start = int(match[1]) + 1 if match else 0
@@ -225,12 +242,35 @@ class YouTube:
                 data = stream.read(8 * 1024 * 1024)
             if not data:
                 raise Blocked("YouTube upload acknowledgement is incomplete")
-            response = self.session.put(uri, data=data, timeout=120, allow_redirects=False,
-                                        headers={"Content-Type": "video/mp4",
-                                                 "Content-Range": f"bytes {start}-{start+len(data)-1}/{length}"})
+            try:
+                response = self.session.put(
+                    uri, data=data, timeout=(20, 180), allow_redirects=False,
+                    headers={"Content-Type": "video/mp4",
+                             "Content-Range": f"bytes {start}-{start+len(data)-1}/{length}"},
+                )
+            except requests.RequestException as exc:
+                if retries >= 5:
+                    raise Blocked(f"YouTube upload timed out at byte {start}: {type(exc).__name__}") from None
+                retries += 1
+                log("youtube_upload_retry", error=type(exc).__name__, offset=start, attempt=retries)
+                time.sleep(min(30, 5 * retries))
+                response = _query_offset()
+                continue
+            if response.status_code in (500, 502, 503, 504):
+                if retries >= 5:
+                    break
+                retries += 1
+                log("youtube_upload_retry", status=response.status_code, offset=start, attempt=retries)
+                time.sleep(min(30, 5 * retries))
+                response = _query_offset()
+                continue
+            log("youtube_upload_progress", uploaded_mb=round((start + len(data)) / (1024 * 1024), 1),
+                total_mb=round(length / (1024 * 1024), 1),
+                percent=round(min(100.0, ((start + len(data)) / max(1, length)) * 100), 1))
             if response.status_code == 308 and response.headers.get("Range", "") == (
                     f"bytes=0-{start-1}" if start else ""):
                 raise Blocked("YouTube upload made no progress; resume next run")
+            retries = 0
         if response.status_code not in (200, 201):
             raise Blocked(f"YouTube upload HTTP {response.status_code}; resume or reconcile before another insert")
         state = {"state": "uploaded", "video_id": response.json()["id"], "media_sha256": digest}
@@ -243,14 +283,20 @@ class YouTube:
         from googleapiclient.http import MediaFileUpload
 
         identifier = state["video_id"]
-        video = self.status(identifier)
-        status = video["status"]
-        if status["privacyStatus"] != "private" or status.get("publishAt"):
-            log("youtube_already_released_or_scheduled", video_id=identifier)
-            return
-        progress = video.get("processingDetails", {}).get("processingStatus")
-        if progress != "succeeded":
-            raise Blocked(f"YouTube processing: {progress or 'pending'}")
+        progress = None
+        for attempt in range(24):
+            video = self.status(identifier)
+            status = video["status"]
+            if status["privacyStatus"] != "private" or status.get("publishAt"):
+                log("youtube_already_released_or_scheduled", video_id=identifier)
+                return
+            progress = video.get("processingDetails", {}).get("processingStatus")
+            if progress == "succeeded":
+                break
+            if progress in ("failed", "terminated") or attempt == 23:
+                raise Blocked(f"YouTube processing: {progress or 'pending'}")
+            log("youtube_processing_wait", video_id=identifier, status=progress or "pending", attempt=attempt + 1)
+            time.sleep(15)
         api = build("youtube", "v3", cache_discovery=False, credentials=self.session.credentials)
         if not state.get("thumbnail"):
             api.thumbnails().set(videoId=identifier, media_body=MediaFileUpload(
